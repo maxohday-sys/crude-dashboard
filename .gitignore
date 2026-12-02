@@ -1,0 +1,8 @@
+.env
+data/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Bloomberg refresh formula lists (tickers and windows from Bloomberg expiries; never committed, X1, A121)
+docs/bloomberg_pull_formulas_*.txt

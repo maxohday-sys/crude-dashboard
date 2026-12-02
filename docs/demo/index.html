@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crude oil dashboard</title>
+<style>
+:root { --ink: #1d232a; --muted: #5b6570; --line: #d5dae0; --card: #ffffff; --bg: #f4f6f8; --warn: #8a4b00;
+        --green-bg: #dff3e4; --green-ink: #1e6b34; --amber-bg: #fdecc8; --amber-ink: #7a4a00;
+        --grey-bg: #e8ebee; --grey-ink: #4a525a; --flag-bg: #1f4e8c; --flag-ink: #ffffff; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--ink);
+       font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 32px 0 12px; } h3 { font-size: 16px; margin: 0 0 8px; }
+.muted { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; background: var(--card); font-size: 13px; }
+th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: var(--grey-bg); }
+.wrap { overflow-x: auto; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+.card p { margin: 6px 0; } .card ul { margin: 6px 0; padding-left: 18px; }
+.card p.headline { margin: 10px 0; }
+.headline-value { display: inline-block; font-size: 30px; font-weight: 700; line-height: 1.2; }
+.placeholder { color: var(--muted); background: transparent; border-style: dashed; box-shadow: none; }
+.label { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.label-current { background: var(--green-bg); color: var(--green-ink); }
+.label-stale { background: var(--amber-bg); color: var(--amber-ink); }
+.label-warn { background: var(--amber-bg); color: var(--amber-ink); }
+.label-flag { background: var(--flag-bg); color: var(--flag-ink); }
+.label-none { background: var(--grey-bg); color: var(--grey-ink); }
+.label-na { background: var(--grey-bg); color: var(--grey-ink); }
+.label-ok { background: var(--grey-bg); color: var(--grey-ink); }
+a.button { display: inline-block; margin-top: 8px; padding: 5px 14px; border: 1px solid var(--ink); border-radius: 6px;
+           color: var(--ink); background: var(--card); font-weight: 600; text-decoration: none; }
+a.button:hover { background: var(--ink); color: var(--card); }
+.problem { color: var(--warn); }
+pre { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); padding: 8px; font-size: 12px; }
+footer { margin-top: 36px; border-top: 1px solid var(--line); padding-top: 10px; color: var(--muted); font-size: 13px; }
+@media (max-width: 700px) { body { padding: 16px 10px; } .grid { grid-template-columns: minmax(0, 1fr); }
+                            .headline-value { font-size: 26px; } }
+</style>
+</head>
+<body>
+<p class="demo-banner" style="margin:0;padding:10px 16px;background:#fff3cd;color:#5c4400;font-weight:600;text-align:center">SYNTHETIC demo: every figure on this page is invented test data (tests/dashboard/conftest.py), not market data.</p>
+<main>
+<header id="header">
+<h1>Crude oil dashboard</h1>
+<p class="muted">Built on 12 Mar 2026</p>
+</header>
+<section id="grid">
+<h2>Indicators</h2>
+<div class="grid">
+<section class="card" id="card-futures">
+<h3>Brent futures curve (ICE, via Bloomberg)</h3>
+<p class="muted">Data date: 10 Mar 2026. Usable from: 11 Mar 2026.</p>
+<p>Status: <span class="label label-current">current</span> (File status: <span class="label label-ok">ok</span>)</p>
+<p class="headline">M1-M6 spread (front month minus sixth month): <span class="headline-value">+12.50 $/bbl</span></p>
+<p>Flag: <span class="label label-flag">high</span> (rolling, last 1,260 ICE trading days, about 5 years, rolling percentile 0.95, ranked as a share of the front-month price)</p>
+<p>Change: -1.25 $/bbl over 5 ICE trading days, rolled M1-M6</p>
+<p>Evidence: no evidence: H1 not supported</p>
+<p>The M1-M6 spread is +12.50 $/bbl; as a share of the front-month price it is in the top tenth of the last five years (rolling percentile 0.95); it changed -1.25 $/bbl over 5 ICE trading days.</p>
+<ul>
+<li>Also, curve state: neutral: M1-M6, 20-day change +0.50 $/bbl since 2026-02-10 (rolling percentile 0.50)</li>
+<li>Also, relative value: dislocations: A unusual: high (pass); B unusual: low (fails liquidity)</li>
+</ul>
+<p class="muted">Files: futures_headline.csv, futures_assessments.csv</p>
+<p><a class="button" href="futures.html">Details</a></p>
+</section>
+<section class="card" id="card-positioning">
+<h3>Positioning: managed money (ICE Brent COT, futures only)</h3>
+<p class="muted">Data date: 3 Mar 2026. Usable from: 9 Mar 2026.</p>
+<p>Status: <span class="label label-current">current</span> (File status: <span class="label label-ok">ok</span>)</p>
+<p class="headline">Managed-money net position, % of open interest: <span class="headline-value">6.25 % of open interest</span></p>
+<p>Flag: <span class="label label-none">none</span> (rolling, last 260 weeks, about 5 years, rolling percentile 0.50)</p>
+<p>Change: -0.75 percentage points of open interest, change over 1 week</p>
+<p>Evidence: not tested for prediction</p>
+<p>Managed money&#x27;s net position is 6.25% of open interest, within the usual range of the last 260 weeks (rolling percentile 0.50); it changed -0.75 percentage points on the week.</p>
+<p class="muted">Files: positioning_headline.csv</p>
+<p><a class="button" href="positioning.html">Details</a></p>
+</section>
+<section class="card" id="card-inventory">
+<h3>Inventory: US commercial crude oil stocks (EIA weekly, excluding SPR)</h3>
+<p class="muted">Data date: 6 Mar 2026. Usable from: 11 Mar 2026.</p>
+<p>Status: <span class="label label-current">current</span> (File status: <span class="label label-ok">ok</span>)</p>
+<p class="headline">Difference from the average of the same week in the previous 5 years: <span class="headline-value">-1,500 thousand barrels</span></p>
+<p>Flag: <span class="label label-none">none</span> (rolling, last 260 weeks, about 5 years, rolling percentile 0.50)</p>
+<p>Sample: 260 earlier weeks (rolling); 2,000 (expanding, percentile 0.40); average of 5 years</p>
+<p>Change: +250 thousand barrels, change in the level over 1 week (the weekly build or draw)</p>
+<p>Scope: US only</p>
+<p>Evidence: not tested for prediction</p>
+<p>US commercial crude stocks are 1,500 thousand barrels below the average of the same week in the previous 5 years, within the usual range of the last 260 weeks (rolling percentile 0.50); they changed +250 thousand barrels on the week.</p>
+<p class="muted">Files: inventory_headline.csv</p>
+<p><a class="button" href="inventory.html">Details</a></p>
+</section>
+<section class="card placeholder">
+<h3>Options</h3>
+<p>not built</p>
+</section>
+<section class="card placeholder">
+<h3>Production</h3>
+<p>not built</p>
+</section>
+<section class="card placeholder">
+<h3>Refinery runs and products</h3>
+<p>not built</p>
+</section>
+<section class="card placeholder">
+<h3>Demand</h3>
+<p>not built</p>
+</section>
+<section class="card placeholder">
+<h3>Spot price</h3>
+<p>not built</p>
+</section>
+</div>
+</section>
+<section id="changes">
+<h2>What changed since the previous reading</h2>
+<ul>
+<li>Futures flag: none on 9 Mar 2026, high on 10 Mar 2026.</li>
+<li>Futures curve state: tightening on 9 Mar 2026, neutral on 10 Mar 2026.</li>
+<li>Futures dislocations: 1 on 9 Mar 2026, 2 on 10 Mar 2026.</li>
+<li>Positioning (managed money): no change of state from 24 Feb 2026 to 3 Mar 2026.</li>
+<li>Inventory: no change of state from 27 Feb 2026 to 6 Mar 2026.</li>
+</ul>
+<p class="muted">Previous readings read from: futures_extremity.csv, futures_assessments.csv; positioning_futonly_percentiles.csv; inventory_extremity.csv.</p>
+</section>
+<section id="contradictions">
+<h2>Differences between indicators</h2>
+<h3>Flagged and not flagged</h3>
+<ul>
+<li>Futures: high (rolling, last 1,260 ICE trading days, about 5 years; data from 10 Mar 2026, current).</li>
+<li>Positioning (managed money): none (rolling, last 260 weeks, about 5 years; data from 3 Mar 2026, current).</li>
+<li>Inventory: none (rolling, last 260 weeks, about 5 years; data from 6 Mar 2026, current).</li>
+</ul>
+<h3>Readings that share a source, so count once</h3>
+<ul>
+<li>Futures headline (M1-M6 spread) and Futures curve state count once: both are built from the M1-M6 spread (futures A103).</li>
+<li>Positioning headline (managed-money net, % of open interest) and Positioning analog episodes (detail view) count once: both are built from managed-money net as % of open interest (A42).</li>
+</ul>
+<h3>Not compared</h3>
+<p>Every built indicator is current: Futures data from 10 Mar 2026; Positioning (managed money) data from 3 Mar 2026; Inventory data from 6 Mar 2026.</p>
+</section>
+<section id="dates">
+<h2>Data dates</h2>
+<div class="wrap"><table>
+<tr><th>Indicator</th><th>Data date</th><th>Usable from</th><th>Status</th><th>File status</th></tr>
+<tr><td>Brent futures curve (ICE, via Bloomberg)</td><td>10 Mar 2026</td><td>11 Mar 2026</td><td><span class="label label-current">current</span></td><td><span class="label label-ok">ok</span></td></tr>
+<tr><td>Positioning: managed money (ICE Brent COT, futures only)</td><td>3 Mar 2026</td><td>9 Mar 2026</td><td><span class="label label-current">current</span></td><td><span class="label label-ok">ok</span></td></tr>
+<tr><td>Inventory: US commercial crude oil stocks (EIA weekly, excluding SPR)</td><td>6 Mar 2026</td><td>11 Mar 2026</td><td><span class="label label-current">current</span></td><td><span class="label label-ok">ok</span></td></tr>
+</table></div>
+</section>
+<footer id="footer">
+<p>No signal on this page has been shown to predict price: the futures signals were not supported in a pre-registered backtest, and positioning and inventory have not been tested for prediction.</p>
+<p>Percentiles compare each reading with that indicator&#x27;s own history only, not with other indicators.</p>
+<p>A flag (high or low) means the reading is in the top or bottom tenth of its last five years. These readings trend, so flags appear often: read them as labels, not alerts.</p>
+</footer>
+</main>
+</body>
+</html>

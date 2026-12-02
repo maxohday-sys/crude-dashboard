@@ -1,0 +1,701 @@
+# Dashboard page v1 (decided by Max 19 Nov 2026, A114-A118; plan: PLAN.md D0).
+# The page reads the output files the futures and positioning indicators already write
+# in data/processed/ and never recomputes an indicator's numbers (A114).
+
+[page]
+columns = 2          # card grid columns now (Max, 19 Nov 2026)
+slots = 8            # the grid holds up to eight indicators
+not_built = "not built"
+# Unbuilt indicators, shown as "not built" placeholders in this order (A117; Max: spot
+# price is not built and Max designs it, so its outputs are not read).
+placeholders = ["Options", "Production", "Refinery runs and products", "Demand",
+                "Spot price"]   # Inventory is built from I6.1 (Max, 23 Nov 2026, A152), in the same grid slot
+# One flag rule for the page (P4, A116): "high" at or above flag_high, "low" at or below
+# flag_low, both inclusive, on the rolling five-year percentile. Both indicators already
+# flag this way (futures A91, positioning A110). The page applies it in two places only: to
+# check each headline file's flag against its own percentile (A116), and to label a previous
+# reading's percentile read from a history file (A117). It never sets a new flag.
+flag_low = 0.10
+flag_high = 0.90
+
+[futures]
+name = "Brent futures curve (ICE, via Bloomberg)"
+headline_file = "futures_headline.csv"
+assessments_file = "futures_assessments.csv"
+# The percentile ranks M1-M6 as % of M1, not the $/bbl spread (A76, A88, A91).
+headline_label = "M1-M6 spread (front month minus sixth month)"   # Max, 20 Nov 2026 (A123 decision 3)
+# Shown right after the headline percentile (A123 decision 3): the percentile is of M1-M6 as %
+# of M1 (futures headline.py, A91). The page's own text, scanned.
+percentile_note = "ranked as a share of the front-month price"
+value_unit = "$/bbl"
+# change_since_last_period is the rolled M1-M6 change over 5 ICE trading days (A80, A88;
+# P9, A117): not the change since the previous one-day reading.
+change_unit = "$/bbl over 5 ICE trading days, rolled M1-M6"
+secondary = ["curve state", "relative value"]   # futures_assessments.csv assessment names
+evidence = "directional"                        # its reading and items (D4)
+# Index card only (A123 decision 5): the summary replaces the evidence when the reading is
+# exactly "no evidence" and the items are exactly "H1 not supported" to "H<n> not supported",
+# in order, with n = evidence_hypotheses (the seven pre-registered hypotheses, A81, A91, A95);
+# otherwise the full evidence is shown. The detail page always shows it in full.
+evidence_summary = "none of {n} pre-registered tests supported"
+evidence_hypotheses = 7
+short = "Futures"
+value_format = "{value:+.2f}"   # the headline value as shown on the card and in its note (one rule, A120)
+# The side of the flag bounds each curve state reading stands for (futures A103 E2), used only
+# to round its percentile for display without crossing a bound (notes.fmt_pct).
+curve_state_sides = { tightening = "high", loosening = "low", neutral = "none" }
+flag_window = "rolling"   # the window the page flag rule applies to (A116)
+# Current while today is at most stale_days calendar days after the latest available_from
+# (P3, A115: the longest normal gap between futures price_available_from dates is 4 days).
+stale_days = 4
+# Previous reading for the "what changed" strip (P5, A117): the M1-M6 rolling percentile
+# in the extremity file, and the assessments on the previous date.
+extremity_file = "futures_extremity.csv"
+extremity_pair = "M1-M6"
+extremity_window = "rolling"
+
+[futures.window_labels]
+rolling = "rolling, last 1,260 ICE trading days, about 5 years"   # futures A91
+expanding = "expanding, all earlier ICE trading days"
+
+[positioning]
+name = "Positioning: managed money (ICE Brent COT, futures only)"
+headline_file = "positioning_headline.csv"
+headline_label = "Managed-money net position, % of open interest"
+value_unit = "% of open interest"
+# change_unit comes from the file's change_unit column (A110) and must be this one, or the
+# change shows "not available" (the note's change template is written for this unit).
+expected_change_unit = "percentage points of open interest, change over 1 week"
+short = "Positioning (managed money)"
+value_format = "{value:.2f}"   # the headline value as shown on the card and in its note (one rule, A120)
+flag_window = "rolling260"   # the window the page flag rule applies to (A116)
+# P3, A115: the 7-day gap between positioning available_from dates plus one day of grace.
+stale_days = 8
+# Previous reading for the "what changed" strip (P5, A117): the level percentile of the
+# headline measure in the Phase 3 table.
+percentiles_file = "positioning_futonly_percentiles.csv"
+percentiles_measure = "pct_oi_m_money_net"
+percentiles_horizon = "0"   # the level (horizon 0 in the Phase 3 table)
+percentiles_window = "rolling260"
+
+[positioning.window_labels]
+rolling260 = "rolling, last 260 weeks, about 5 years"   # A109, A110
+expanding = "expanding, all earlier weeks"
+
+[inventory]   # I6.1 (A152): wording approved by Max 23 Nov 2026 (Q2)
+name = "Inventory: US commercial crude oil stocks (EIA weekly, excluding SPR)"
+headline_file = "inventory_headline.csv"
+headline_label = "Difference from the average of the same week in the previous 5 years"
+value_unit = "thousand barrels"
+# change_unit comes from the file's change_unit column (inventory A150) and must be this one.
+expected_change_unit = "thousand barrels, change in the level over 1 week (the weekly build or draw)"
+short = "Inventory"
+value_format = "{value:+,.0f}"     # whole thousand barrels on the card and page (Max Q3); full precision in the files
+zero_text = "0"                    # a value that rounds to zero shows "0", not "-0" or "+0" (J1 review)
+change_format = "{change:+,.0f}"
+flag_window = "rolling"            # the window the page flag rule applies to (A116; inventory A150)
+stale_days = 9                     # inventory A146: the longest normal gap between WPSR issues (keep equal to inventory config [wpsr] stale_days)
+# The short sample-size clause on the card (A129 P4, A130; Max Q4).
+sample = "Sample: {n_rolling} earlier weeks (rolling); {n_expanding} (expanding, percentile {pct_expanding}); average of {years} years"
+# Previous reading for the "what changed" strip (P5, A117): last week's rolling percentile of the deviation.
+extremity_file = "inventory_extremity.csv"
+extremity_series = "WCESTUS1"
+extremity_measure = "seasonal_dev"
+extremity_window = "rolling"
+
+[inventory.window_labels]
+rolling = "rolling, last 260 weeks, about 5 years"   # inventory A148
+expanding = "expanding, all earlier weeks"
+
+# Contradictions panel: differences only, never a direction (Max 19 Nov 2026; A116-A118).
+# Readings that share a source and so count once (a fixed table, not inferred).
+[[contradictions.shared]]
+readings = ["Futures headline (M1-M6 spread)", "Futures curve state"]
+source = "both are built from the M1-M6 spread (futures A103)"
+
+[[contradictions.shared]]
+readings = ["Positioning headline (managed-money net, % of open interest)", "Positioning analog episodes (detail view)"]
+source = "both are built from managed-money net as % of open interest (A42)"
+
+# One-line notes (Max 19 Nov 2026, A118): fixed templates, slots filled from card fields
+# only. Numbers are the file values rounded for display: {pct} with 2 decimals, more when
+# 2 would put it on the wrong side of a flag bound; {change} signed with 2 decimals, more
+# when 2 would show a false zero (notes.fmt_pct, fmt_change). flag_not_available and
+# no_change are Claude's wording, for Max to confirm. The page's own text: the word
+# scan covers it. A card that is not available or has data missing shows its fixed problem
+# text instead (model.py).
+[notes]
+stale_prefix = "Data from {date} (stale). "
+phrase_high = "in the top tenth"
+phrase_low = "in the bottom tenth"
+phrase_none = "within the usual range"
+no_percentile = "with no percentile yet"
+flag_not_available = "with its flag not available (see the card)"
+no_change = "no change is available"
+
+[notes.futures]
+value = "The M1-M6 spread is {value} $/bbl"   # {value}: the card's value_format (A120)
+sep = "; "
+rank = "as a share of the front-month price it is {phrase} of the last five years (rolling percentile {pct})"
+unranked = "as a share of the front-month price it is {phrase}"
+change = "it changed {change} $/bbl over 5 ICE trading days"
+
+[notes.positioning]
+value = "Managed money's net position is {value}% of open interest"   # {value}: the card's value_format (A120)
+sep = ", "
+rank = "{phrase} of the last 260 weeks (rolling percentile {pct})"
+unranked = "{phrase}"
+change = "it changed {change} percentage points on the week"
+
+[notes.inventory]   # I6.1 (A152): {abs} and {side} from the value's size and sign
+value = "US commercial crude stocks are {abs} thousand barrels {side} the average of the same week in the previous 5 years"
+side_above = "above"
+side_below = "below"
+value_equal = "US commercial crude stocks are at the average of the same week in the previous 5 years"   # rounds to 0
+sep = ", "
+rank = "{phrase} of the last 260 weeks (rolling percentile {pct})"
+unranked = "{phrase}"
+change = "they changed {change} thousand barrels on the week"
+
+# Word scan (A118): exact strings exempt because they name "signal" or "predict" to deny a
+# claim (P10). The footer's two fixed sentences are added with the footer (D6).
+[scan]
+exempt = ["not tested for prediction",
+          "No signal on this page has been shown to predict price: the futures signals were not supported in a pre-registered backtest, and positioning has not been tested for prediction.",
+          "Percentiles compare each reading with that indicator's own history only, not with other indicators.",
+          "No signal on this page has been shown to predict price: the futures signals were not supported in a pre-registered backtest, and positioning and inventory have not been tested for prediction."]   # I6.1, Max Q1 (A152)
+
+# Footer (Max 19 Nov 2026, A118): fixed text, rendered exactly. The first two sentences are
+# exempt from the word scan as these exact strings (P10); the third (Max's extension of P10)
+# is the page's own text and is scanned.
+[footer]
+sentences = ["No signal on this page has been shown to predict price: the futures signals were not supported in a pre-registered backtest, and positioning has not been tested for prediction.",
+             "Percentiles compare each reading with that indicator's own history only, not with other indicators.",
+             "A flag (high or low) means the reading is in the top or bottom tenth of its last five years. These readings trend, so flags appear often: read them as labels, not alerts."]
+# Per-page footers (Max, 23 Nov 2026, A152 Q1): index.html and inventory.html name inventory in the
+# first sentence; futures.html and positioning.html keep `sentences` above byte for byte.
+[footer.pages]
+"index.html" = ["No signal on this page has been shown to predict price: the futures signals were not supported in a pre-registered backtest, and positioning and inventory have not been tested for prediction.",
+                "Percentiles compare each reading with that indicator's own history only, not with other indicators.",
+                "A flag (high or low) means the reading is in the top or bottom tenth of its last five years. These readings trend, so flags appear often: read them as labels, not alerts."]
+"inventory.html" = ["No signal on this page has been shown to predict price: the futures signals were not supported in a pre-registered backtest, and positioning and inventory have not been tested for prediction.",
+                    "Percentiles compare each reading with that indicator's own history only, not with other indicators.",
+                    "A flag (high or low) means the reading is in the top or bottom tenth of its last five years. These readings trend, so flags appear often: read them as labels, not alerts."]
+
+# Fixed headings and labels the page renders (render.py); the page's own text, scanned.
+[render]
+title = "Crude oil dashboard"
+built_on = "Built on"
+header_heading = "Data dates"
+strip_heading = "What changed since the previous reading"
+grid_heading = "Indicators"
+contradictions_heading = "Differences between indicators"
+flagged_heading = "Flagged and not flagged"
+shared_heading = "Readings that share a source, so count once"
+not_compared_heading = "Not compared"
+data_date = "Data date"
+usable_from = "Usable from"
+status = "Status"
+file_status = "File status"   # capitalised by Max, 20 Nov 2026 (A123; replaces A120)
+indicator_column = "Indicator"   # the data-dates table's first column (A123 decision 6)
+flag = "Flag"
+change = "Change"   # each card's unit says the period (futures 5 ICE days, P9; positioning 1 week)
+scope = "Scope"     # inventory card (A152)
+previous_files = "Previous readings read from"
+evidence = "Evidence"
+details = "Details"
+back = "Back to the dashboard"
+file = "File"
+files = "Files"
+modified = "Modified"
+rows_as_of = "Rows for"
+secondary = "Also"
+# Details pages (block h, A140; Max, 21 Nov 2026): the card goes first, inside a closed block
+# (Q8); each section's title carries its count. Claude's wording. The page's own text, scanned.
+card_section = "The dashboard card, in full"
+count_rows = ["row", "rows"]        # singular, plural
+count_fields = ["field", "fields"]
+count_lines = ["line", "lines"]
+count_link = "file link"
+count_not_available = "not available"
+count_not_built = "not built"   # inventory I3-I5 placeholders (A152)
+
+# Detail views (Max 19 Nov 2026: the detail view carries everything; D0 plan "Detail
+# views"). Each section shows one output file as the indicator wrote it, every column:
+# "record" = one row (the as-of row, or the file's only row) as name / value; "rows" = the
+# rows of the card's as-of date (date_column), or the whole file; "text" = the whole file
+# byte for byte; "link" = the file name only. Columns are fnmatch patterns over the file's
+# own columns, kept in file order. Titles and caveats are the page's own text (word scan);
+# cell values and reports are the indicators'. Known-issue labels are shown where a file
+# has a known_issue column (Claude's reading of the D0 plan, for Max to confirm).
+# data/processed/positioning_readout.md is never shown (A112).
+[[detail.positioning]]
+title = "Headline file, as written"
+kind = "record"
+file = "positioning_headline.csv"
+columns = ["*"]
+
+[[detail.positioning]]
+title = "Positions by trader category (contracts and % of open interest)"
+kind = "record"
+file = "positioning_futonly_weekly.csv"
+date_column = "as_of_date"
+columns = ["as_of_date", "available_from", "open_interest", "prod_merc_*", "swap_*", "m_money_*", "other_rept_*", "nonrept_*", "pct_oi_*", "known_issue"]
+
+[[detail.positioning]]
+title = "Changes over 1, 2, 3, 4, 8, 13, 26 and 52 weeks, with the week each is measured from"
+kind = "record"
+file = "positioning_futonly_weekly.csv"
+date_column = "as_of_date"
+columns = ["base_date_*", "span_days_*", "chg_*"]
+
+[[detail.positioning]]
+title = "Percentiles of every level and change, expanding and rolling 260 weeks"
+kind = "rows"
+file = "positioning_futonly_percentiles.csv"
+date_column = "as_of_date"
+columns = ["*"]
+
+[[detail.positioning]]
+title = "Price relationship: summary"
+kind = "rows"
+file = "positioning_price_summary.csv"
+columns = ["*"]
+caveat = "Descriptive and in-sample: past position changes set beside EIA Brent price changes over the whole history; windows overlap, so independent observations are far fewer (n_nonoverlap); nothing here was tested out of sample (positioning Phase 6 is deferred, A112)."
+
+[[detail.positioning]]
+title = "Price relationship: by percentile bucket"
+kind = "rows"
+file = "positioning_price_buckets.csv"
+columns = ["*"]
+caveat = "Descriptive and in-sample, as above; a bucket with fewer than 8 non-overlapping observations reads insufficient evidence (A35)."
+
+[[detail.positioning]]
+title = "Analog episodes: summary"
+kind = "rows"
+file = "positioning_analogs_summary.csv"
+date_column = "as_of_date"
+columns = ["*"]
+caveat = "In-sample: the band of plus or minus 0.10 was fixed before any outcome was looked at (A42), but the 13-week change it matches on had already been compared with forward returns in Phase 4 (A47); each row's note gives the indicator's caveat."
+
+[[detail.positioning]]
+title = "Analog episodes: each episode"
+kind = "rows"
+file = "positioning_analogs_episodes.csv"
+date_column = "as_of_date"
+columns = ["*"]
+caveat = "In-sample, as above; the nonoverlap columns mark the episodes counted in n_nonoverlap."
+
+# Inventory Details page (I6.1, A152): the card, the files as written, and the three steps not
+# built yet (I3-I5), each a placeholder its step fills later without redoing the page.
+[[detail.inventory]]
+title = "Headline file, as written"
+kind = "record"
+file = "inventory_headline.csv"
+columns = ["*"]
+
+[[detail.inventory]]
+title = "Series list: every series with its region, source, stock type, definition and dates"
+kind = "rows"
+file = "inventory_series.csv"
+columns = ["*"]
+
+[[detail.inventory]]
+title = "US weekly series on the as-of date: level, difference from the 5-year average and 1-week changes, ranked in both windows"
+kind = "rows"
+file = "inventory_extremity.csv"
+date_column = "data_date"
+columns = ["*"]
+
+[[detail.inventory]]
+title = "OECD Europe and OECD Asia Oceania (JODI, monthly): the latest month with a figure for each series"
+kind = "latest"
+file = "inventory_extremity.csv"
+date_column = "data_date"
+latest_by = "series_id"
+nonblank_column = "value"
+# JODI rows are usable only from their download date (inventory A128 item 7): a row shows only when its
+# levels-file row (same series and date) has an available_from on or before the page date (J4 review).
+usable_file = "inventory_levels.csv"
+filters = { series_id = ["JODI_OECD_EUROPE_CRUDEOIL", "JODI_OECD_EUROPE_TOTPRODS", "JODI_OECD_ASIA_OCEANIA_CRUDEOIL", "JODI_OECD_ASIA_OCEANIA_TOTPRODS"] }
+columns = ["*"]
+caveat = "JODI figures include government stocks, are JODI's conversions from metric tons, and are computed on the latest revised values as of the download date, not point-in-time; OECD Asia Oceania excludes Israel, which is not in JODI."
+
+[[detail.inventory]]
+title = "Levels file: every level with its data date and usable-from date"
+kind = "link"
+file = "inventory_levels.csv"
+
+[[detail.inventory]]
+title = "Trajectory: changes over 1 to 52 weeks (I3)"
+kind = "not_built"
+text = "Not built yet: this section is filled when step I3 is built."
+
+[[detail.inventory]]
+title = "Divergence between regions (I4)"
+kind = "not_built"
+text = "Not built yet: this section is filled when step I4 is built. China: implied, not observed (not built)."
+
+[[detail.inventory]]
+title = "Historical context (I5)"
+kind = "not_built"
+text = "Not built yet: this section is filled when step I5 is built."
+
+[[detail.futures]]
+title = "Headline file, as written"
+kind = "record"
+file = "futures_headline.csv"
+columns = ["*"]
+
+[[detail.futures]]
+title = "Group 1 of 6, curve shape: spreads near minus far"
+kind = "rows"
+file = "futures_curve_shape.csv"
+date_column = "date"
+columns = ["*"]
+
+[[detail.futures]]
+title = "Group 2 of 6, extremity: percentiles and z-scores of each spread"
+kind = "rows"
+file = "futures_extremity.csv"
+date_column = "date"
+columns = ["*"]
+
+[[detail.futures]]
+title = "Group 3 of 6, momentum: 5, 20 and 60-day changes in spreads"
+kind = "rows"
+file = "futures_spread_momentum.csv"
+date_column = "date"
+columns = ["*"]
+
+[[detail.futures]]
+title = "Group 4 of 6, curvature: butterflies"
+kind = "rows"
+file = "futures_curvature.csv"
+date_column = "date"
+columns = ["*"]
+
+[[detail.futures]]
+title = "Group 5 of 6, relative value: residual z-scores"
+kind = "rows"
+file = "futures_relative_value.csv"
+date_column = "date"
+columns = ["*"]
+
+[[detail.futures]]
+title = "Group 6 of 6, outright and relative price momentum"
+kind = "rows"
+file = "futures_price_momentum.csv"
+date_column = "date"
+columns = ["*"]
+
+[[detail.futures]]
+title = "Assessments on the as-of day, named as the indicator names them"
+kind = "rows"
+file = "futures_assessments.csv"
+date_column = "date"
+columns = ["*"]
+
+[[detail.futures]]
+title = "Relative-value dislocations: one row per dislocation, with each leg's ticker, volume and open interest"
+kind = "rows"
+file = "futures_dislocations.csv"
+date_column = "date"
+columns = ["*"]
+
+[[detail.futures]]
+title = "Assessments report, as written"
+kind = "text"
+file = "futures_assessments_report.txt"
+
+[[detail.futures]]
+title = "Backtest report, as written"
+kind = "text"
+file = "futures_backtest_report.txt"
+
+[[detail.futures]]
+title = "Validation report"
+kind = "link"
+file = "futures_validation_report.txt"
+
+# Details pages, above the closed sections (block h, A140; Max, 21 Nov 2026). Everything here is
+# the page's own text (scanned); every number in it is read from the files named, never computed
+# beyond the shown checks. Percentiles show 2 decimals, more when 2 would put a reading on 0.10 or
+# 0.90 or across a band edge (A140 addition b, summary.fmt_band). Wording is Claude's except
+# tenth_title and overlap_note (Max).
+[summary]
+tenth_title = "In the top or bottom tenth of their last five years"   # Max, A140 Q2
+tenth_intro = "{k} of the {n} rolling percentiles for {date} are at or below {lo} or at or above {hi}."
+tenth_line = "{group}: {k} of {m} ({h} in the top tenth, {l} in the bottom tenth)"
+tenth_more = "And {k} more measures in {g} more groups, all in the sections below."
+tenth_max_lines = 10   # each group is one line (A140 Q4)
+tenth_ungrouped = "Not in a group"
+tenth_header = ["Measure", "Horizon", "Value", "Earlier readings", "Rolling percentile"]
+level = "level"
+overlap_note = "Readings built from the same prices or the same positions overlap, so this count overstates how many separate things are happening (A103)."   # Max, A140 addition a
+# "The reading in plain English" (A140 item 1) and "How to read this" (item 6). Sentences come
+# from the fixed templates in [summary.<key>.reading], filled with values read from the files each
+# sentence names; no model is called. A sentence missing any value reads its fixed missing_* text
+# and the page shows the problem line. The phrases are [notes] phrase_high / low / none.
+reading_title = "The reading in plain English"
+source_label = "Source"
+howto_title = "How to read this"
+howto = ["A percentile says where a reading sits among earlier readings of the same measure: 0.80 means it is higher than about 80% of them; at or below 0.10 is the bottom tenth, at or above 0.90 the top tenth.",
+         "The sample size is how many earlier readings it is ranked against (for example 1,260 ICE trading days or 260 weeks, about five years); a percentile from a small sample moves more from one reading to the next."]
+since = " since {date}"   # only when n_prior equals the file's earlier rows, so the date is exact
+# Under each chart: one line per distinct known_issue label among the drawn points, in date order;
+# the label is the indicator's text, masked in the word scan (reviewer, H4 round 1).
+chart_known_note = "{n} of the points ({first} to {last}) carry the file's known-issue label: {label}."
+chart_known_note_one = "1 point ({first}) carries the file's known-issue label: {label}."   # Max, H5
+
+[summary.futures.key_table]
+title = "Key spreads on {date}"
+pairs = ["M1-M2", "M1-M6", "M1-M12", "M6-M12"]   # Max's request (A140 item 2)
+header = ["Spread", "$/bbl", "% of M1", "Rolling percentile", "5-day change, $/bbl", "20-day change, $/bbl", "60-day change, $/bbl"]
+horizons = ["5", "20", "60"]   # futures_spread_momentum.csv horizon_days
+curve_file = "futures_curve_shape.csv"       # spread_usd_bbl, spread_pct_m1 (rank-based, A69)
+extremity_file = "futures_extremity.csv"     # percentile, window rolling (rank-based, ranked as % of M1, A76)
+momentum_file = "futures_spread_momentum.csv"   # chg_usd_bbl, base_date (rolled, A67, A74, A88)
+horizon_word = "{h}-day change"
+note = "$/bbl, % of M1 and the rolling percentile (ranked as a share of the front-month price, last 5 years) use rank-based contracts; the changes use rolled contracts (A67, A74, A88), measured from {dates}."
+note_without_dates = "$/bbl, % of M1 and the rolling percentile (ranked as a share of the front-month price, last 5 years) use rank-based contracts; the changes use rolled contracts (A67, A74, A88)."
+
+[summary.positioning.key_table]
+title = "Net positions on {date}, % of open interest"
+weekly_file = "positioning_futonly_weekly.csv"
+percentiles_file = "positioning_futonly_percentiles.csv"
+percentiles_window = "rolling260"
+weeks = ["1w", "4w", "13w", "26w"]   # base_date_<w>, chg_<w>_<column> (A140 item 2)
+week_words = { "1w" = "1 week ago", "4w" = "4 weeks ago", "13w" = "13 weeks ago", "26w" = "26 weeks ago" }
+now_header = "Now ({date})"
+first_header = "Trader group"
+last_header = "Rolling percentile now"
+tolerance = 1e-9   # now minus the change column must equal the base row within this (A140 Q3)
+# (label, weekly column, percentiles measure, display): net % of open interest, then open
+# interest itself (A140 Q6).
+rows = [["Producer/merchant", "pct_oi_prod_merc_net", "pct"], ["Swap dealers", "pct_oi_swap_net", "pct"],
+        ["Managed money", "pct_oi_m_money_net", "pct"], ["Other reportables", "pct_oi_other_rept_net", "pct"],
+        ["Non-reportables", "pct_oi_nonrept_net", "pct"], ["Open interest (contracts)", "open_interest", "contracts"]]
+note = "Earlier values are read from the weekly row of each base date ({columns} in {file}), and each is checked to equal now minus its change column within {tolerance}. Rolling percentile: last 260 weeks."
+
+[summary.inventory.key_table]   # I6.1 (A152)
+title = "US weekly stocks on {date}, thousand barrels"
+file = "inventory_extremity.csv"
+window = "rolling"
+header = ["Series", "Level", "Difference from the 5-year same-week average", "Its rolling percentile (earlier weeks)", "1-week change", "Its rolling percentile (earlier weeks)"]
+# (label, series_id): the ten rows of the plan (A152)
+rows = [["Commercial crude oil, excluding SPR", "WCESTUS1"], ["Crude oil in the SPR", "WCSSTUS1"],
+        ["Crude oil at Cushing, OK", "W_EPC0_SAX_YCUOK_MBBL"], ["Total motor gasoline", "WGTSTUS1"],
+        ["Distillate fuel oil", "WDISTUS1"], ["Kerosene-type jet fuel", "WKJSTUS1"],
+        ["Residual fuel oil", "WRESTUS1"], ["Propane and propylene", "WPRSTUS1"],
+        ["Other oils", "W_EPPO6_SAE_NUS_MBBL"], ["Total petroleum products", "DERIVED_TOTAL_PRODUCTS"]]
+note = "Read from {file}: the level, the difference from the average of the same week in the previous 5 years (seasonal_dev) and the 1-week change (change_1), each with its rolling percentile against the previous 260 weeks; the number of earlier weeks is in brackets."
+
+[summary.inventory.tenth]
+extra_notes = ["Only the 28 US weekly series are counted here; the monthly JODI regions have other dates and are in their own section below."]
+
+[[summary.inventory.tenth.sources]]
+file = "inventory_extremity.csv"
+date_column = "data_date"
+# the 28 US weekly series by name, so the JODI regions are never counted even on a shared date
+filters = { window = ["rolling"], series_id = ["WCESTUS1", "WCSSTUS1", "WCRSTUS1", "WCESTP11", "WCESTP21", "WCESTP31", "WCESTP41", "WCESTP51", "W_EPC0_SAX_YCUOK_MBBL", "WGTSTUS1", "WGTSTP11", "WGTSTP21", "WGTSTP31", "WGTSTP41", "WGTSTP51", "WDISTUS1", "WDISTP11", "WDISTP21", "WDISTP31", "WDISTP41", "WDISTP51", "WKJSTUS1", "WRESTUS1", "WPRSTUS1", "W_EPPO6_SAE_NUS_MBBL", "WTESTUS1", "WTTSTUS1", "DERIVED_TOTAL_PRODUCTS"] }
+label_column = "series_id"
+horizon_column = "measure"
+horizon_words = { level = "level", seasonal_dev = "difference from 5-year average", change_1 = "1-week change", change_1_seasonal = "1-week change against the 5-year average" }
+value_column = "value"
+value_format = "{x:+,.0f}"   # whole thousand barrels (Max Q3), signed for differences and changes
+value_formats = { level = "{x:,.0f}" }   # the level unsigned
+n_column = "n_prior"
+pct_column = "percentile"
+groups = [{ name = "US crude (US, PADDs, Cushing, SPR)", match = ["WCESTUS1", "WCSSTUS1", "WCRSTUS1", "WCESTP*", "W_EPC0_SAX_YCUOK_MBBL"] },
+          { name = "US gasoline", match = ["WGTST*"] },
+          { name = "US distillate", match = ["WDIST*"] },
+          { name = "Other US products", match = ["WKJSTUS1", "WRESTUS1", "WPRSTUS1", "W_EPPO6_SAE_NUS_MBBL"] },
+          { name = "US totals", match = ["WTESTUS1", "WTTSTUS1", "DERIVED_TOTAL_PRODUCTS"] }]
+
+[summary.inventory.chart]
+title = "History: rolling percentile of the difference from the 5-year same-week average"
+file = "inventory_extremity.csv"
+date_column = "data_date"
+filters = { series_id = "WCESTUS1", measure = "seasonal_dev", window = "rolling" }
+value_column = "percentile"
+points = 260   # the rolling window (inventory A148)
+min_points = 130
+caption = "Rolling percentile of US commercial crude stocks' difference from the average of the same week in the previous 5 years, in each of the last {n} weeks, {first} to {last}; each week is ranked against its own previous 260 weeks. The dashed lines mark {lo} and {hi}; the shaded area on or below the lower line is the bottom tenth, on or above the upper line the top tenth. The latest reading is the marked point."
+source = "Source: {file} ({what})."
+today_label = "{date}: {pct}"
+
+[summary.futures.tenth]
+extra_notes = ["Relative value is not in this list: it has z-scores, not percentiles."]
+
+[[summary.futures.tenth.sources]]
+file = "futures_extremity.csv"
+date_column = "date"
+filters = { window = ["rolling"] }
+label_column = "pair"
+value_column = "value"
+n_column = "n_prior"
+pct_column = "percentile"
+groups = [{ name = "Spread levels (% of M1)", match = ["*"] }]
+
+[[summary.futures.tenth.sources]]
+file = "futures_spread_momentum.csv"
+date_column = "date"
+label_column = "pair"
+horizon_column = "horizon_days"
+horizon_word = "{h}-day change"
+value_column = "chg_usd_bbl"
+n_column = "n_prior_rolling"
+pct_column = "percentile_rolling"
+groups = [{ name = "Spread changes ($/bbl)", match = ["*"] }]
+
+[[summary.futures.tenth.sources]]
+file = "futures_curvature.csv"
+date_column = "date"
+label_column = "butterfly"
+value_column = "fly_pct_m1"
+n_column = "n_prior_rolling"
+pct_column = "percentile_rolling"
+groups = [{ name = "Butterflies (% of M1)", match = ["*"] }]
+
+[[summary.futures.tenth.sources]]
+file = "futures_price_momentum.csv"
+date_column = "date"
+label_column = "series"
+horizon_column = "horizon_days"
+horizon_word = "{h}-day change"
+value_column = "ret_log_pct"
+n_column = "n_prior_rolling"
+pct_column = "percentile_rolling"
+groups = [{ name = "Price changes (log %)", match = ["*"] }]
+
+[summary.positioning.tenth]
+extra_notes = []
+
+# Raw contract counts move with open interest (Max's request, A140 item 1), so they share its line.
+[[summary.positioning.tenth.sources]]
+file = "positioning_futonly_percentiles.csv"
+date_column = "as_of_date"
+filters = { window = ["rolling260"] }
+label_column = "measure"
+horizon_column = "horizon"
+horizon_word = "{h}-week change"
+value_column = "value"
+n_column = "n_prior"
+pct_column = "percentile"
+groups = [{ name = "Open interest and raw contract counts, which move with open interest", match = ["open_interest", "prod_merc_*", "swap_*", "m_money_*", "other_rept_*", "nonrept_*"] },
+          { name = "Producer/merchant, % of open interest", match = ["pct_oi_prod_merc_*"] },
+          { name = "Swap dealers, % of open interest", match = ["pct_oi_swap_*"] },
+          { name = "Managed money, % of open interest", match = ["pct_oi_m_money_*"] },
+          { name = "Other reportables, % of open interest", match = ["pct_oi_other_rept_*"] },
+          { name = "Non-reportables, % of open interest", match = ["pct_oi_nonrept_*"] }]
+
+[summary.futures.reading]
+headline = "On {date} the M1-M6 spread (front month minus sixth month, {near} minus {far}) was {value} $/bbl, which is {pct_m1}% of the front-month price of {px} $/bbl."
+rolling = "Ranked as a share of the front-month price, it is at rolling percentile {pct} against the previous {n} ICE trading days (about 5 years), {phrase}."
+expanding = "Against all {n} earlier ICE trading days{since} (the expanding window) it is at {pct}, {comparison}."
+agree = "also {phrase}, so the two windows agree"
+disagree = "{phrase}, so the two windows disagree on whether today's reading is extreme"
+changes = "Measured on rolled contracts, it changed {c5} $/bbl over 5 ICE trading days since {d5} (rolling percentile {p5}), {c20} over 20 days since {d20} ({p20}) and {c60} over 60 days since {d60} ({p60})."
+tenth = "In all, {k} of the {n} rolling percentiles for {date} are at or below {lo} or at or above {hi}: {groups}; they are listed below."
+tenth_none = "In all, none of the {n} rolling percentiles for {date} are at or below {lo} or at or above {hi}."
+group_item = "{name} ({k} of {m})"
+# the tenth-list group names (futures sources), as the sentence writes them
+group_short = { "Spread levels (% of M1)" = "spread levels", "Spread changes ($/bbl)" = "spread changes", "Butterflies (% of M1)" = "butterflies", "Price changes (log %)" = "price changes" }
+note = "Note: {items}."   # only when an item applies
+status_item = "the headline file's status is {status}"
+roll_item = "around a roll the value uses {rank_near} minus {rank_far} and the changes use {rolled_near} minus {rolled_far}"
+known_item = "the curve file labels this row: {label}"
+missing_headline = "The M1-M6 spread and its share of the front-month price are not available."
+missing_rolling = "The rolling percentile of the M1-M6 spread is not available."
+missing_expanding = "The expanding-window percentile of the M1-M6 spread is not available."
+missing_changes = "The 5, 20 and 60-day changes of the M1-M6 spread are not available."
+missing_tenth = "The count of rolling percentiles in the top or bottom tenth is not available."
+
+[summary.positioning.reading]
+headline = "On {date} (usable from {available}) managed money's net position was {value}% of open interest: a net {net} contracts out of {oi}."
+rolling = "That is at rolling percentile {pct} against the previous {n} weeks (about 5 years), {phrase}; against all {ne} earlier weeks{since} (expanding) it is at {pe}, {comparison}."
+agree = "also {phrase}, so the two windows agree"
+disagree = "{phrase}, so the two windows disagree on whether this week's reading is extreme"
+change = "It changed {c1} percentage points on the week (from {v1}% on {d1}; rolling percentile {p1}{ph1}) and {c26} points over 26 weeks (from {v26}% on {d26}; rolling percentile {p26}{ph26})."
+band_phrase = ", {phrase}"   # added after a change's percentile only when it is at a band
+oi_moved = "Open interest itself moved a lot: {c1} contracts on the week (rolling percentile {p1}) and {c4} over 4 weeks ({p4}), to {oi}, so raw contract counts move in every trader group; compare the % of open interest figures instead."
+oi_usual = "Open interest changed {c1} contracts on the week (rolling percentile {p1}) and {c4} over 4 weeks ({p4}), to {oi}, within the usual range."
+others = [["Producer/merchant", "producer/merchant"], ["Swap dealers", "swap dealers"], ["Other reportables", "other reportables"], ["Non-reportables", "non-reportables"]]   # key table row label, as the sentence writes it
+others_none = "No other trader group's net position is in the top or bottom tenth of its last five years."
+others_one = "One other trader group's net position is in the top or bottom tenth of its last five years: {items}."
+others_many = "{count} other trader groups' net positions are in the top or bottom tenth of their last five years: {items}."
+count_words = { "2" = "Two", "3" = "Three", "4" = "Four" }
+first_item = "{name} at {value}% of open interest (rolling percentile {pct})"
+next_item = "{name} at {value}% (rolling percentile {pct})"
+tenth = "In all, {k} of the {n} rolling percentiles for {date} are at or below {lo} or at or above {hi}; {k1} of them are open interest or raw contract counts, which move with open interest (listed below)."
+tenth_none = "In all, none of the {n} rolling percentiles for {date} are at or below {lo} or at or above {hi}."
+known_note = "Note: the headline file labels this week: {label}."   # only when known_issue is not blank (Max, 21 Nov 2026)
+missing_headline = "Managed money's net position is not available."
+missing_rolling = "The percentiles of managed money's net position are not available."
+missing_change = "The 1-week and 26-week changes of managed money's net position are not available."
+missing_oi = "The changes in open interest are not available."
+missing_others = "The other trader groups' positions in their history are not available."
+missing_tenth = "The count of rolling percentiles in the top or bottom tenth is not available."
+
+[summary.inventory.reading]   # I6.1 J4 (A152); Max addition (a): a percentile at or beyond 0.10 or 0.90 carries its tenth
+headline = "In the week to {date} (usable from {available}) US commercial crude oil stocks excluding the SPR were {level} thousand barrels, {size} {side} the average of the same week in {first_year} to {last_year} ({baseline})."
+headline_equal = "In the week to {date} (usable from {available}) US commercial crude oil stocks excluding the SPR were {level} thousand barrels, at the average of the same week in {first_year} to {last_year} ({baseline})."
+rolling = "That difference is at rolling percentile {pct} against the previous {n} weeks (about 5 years), {phrase}; against all {ne} earlier weeks (expanding) it is at {pe}, {comparison}."
+agree = "also {phrase}, so the two windows agree"
+disagree = "{phrase}, so the two windows disagree on whether this week's reading is extreme"
+change = "Stocks changed {c1} thousand barrels on the week (rolling percentile {p1} of {n1} weeks{ph1}); in the same week of the previous 5 years the average change was {mean}, so this week's change was {size} {more_less} than usual (rolling percentile {ps} of {ns} weeks{phs})."
+change_same = "Stocks changed {c1} thousand barrels on the week (rolling percentile {p1} of {n1} weeks{ph1}); in the same week of the previous 5 years the average change was {mean}, so this week's change was about the usual one (rolling percentile {ps} of {ns} weeks{phs})."
+more = "more"
+less = "less"
+band_phrase = ", {phrase}"   # only when the percentile is at or beyond a band
+tenth = "In all, {k} of the {n} rolling percentiles for the 28 US weekly series on {date} are at or below {lo} or at or above {hi} (listed below)."
+tenth_none = "In all, none of the {n} rolling percentiles for the 28 US weekly series on {date} are at or below {lo} or at or above {hi}."
+region = "Outside the US ({source}): {region} crude was {level} thousand barrels in {month}{prov}, {size} {side} its average of the same month in the previous 5 years (rolling percentile {pct} of {n} months{ph})."
+region_equal = "Outside the US ({source}): {region} crude was {level} thousand barrels in {month}{prov}, at its average of the same month in the previous 5 years (rolling percentile {pct} of {n} months{ph})."
+region_source = "JODI, monthly, government stocks included, latest revised values, not point-in-time"
+provisional_label = "latest month, provisional"   # inventory config [levels] jodi_provisional_label, as the levels file writes it
+provisional = " ({label})"                          # after the month when its levels row carries the label (J4 review)
+region_blank = "{region} has no figure for {month} yet ({label})."
+regions = [["OECD Europe", "JODI_OECD_EUROPE_CRUDEOIL"], ["OECD Asia Oceania (excluding Israel)", "JODI_OECD_ASIA_OCEANIA_CRUDEOIL"]]
+levels_file = "inventory_levels.csv"
+extremity_file = "inventory_extremity.csv"
+series = "WCESTUS1"
+side_above = "above"
+side_below = "below"
+known_note = "Note: the headline file labels this week: {label}."
+missing_headline = "US commercial crude stocks and their difference from the 5-year same-week average are not available."
+missing_rolling = "The percentiles of that difference are not available."
+missing_change = "The 1-week change and its comparison with the same week of earlier years are not available."
+missing_tenth = "The count of rolling percentiles in the top or bottom tenth is not available."
+missing_region = "The latest {region} figure is not available."
+
+# One chart per Details page (A140 Q1, item 4): the headline's rolling percentile over the last
+# `points` rows up to the card's as-of date (never later), lines at [page] flag_low and flag_high,
+# today marked. Drawn as inline SVG by layout.chart_block from the file's values only; blanks are
+# gaps, never filled. Fewer than min_points values, or no value on the as-of date, or a repeated
+# date: a problem line instead of the chart. min_points (half the window) is Claude's choice, for
+# Max to confirm.
+[summary.futures.chart]
+title = "History: rolling percentile of the M1-M6 spread"
+file = "futures_extremity.csv"
+date_column = "date"
+filters = { pair = "M1-M6", window = "rolling" }
+value_column = "percentile"
+points = 1260   # the rolling window, futures A91
+min_points = 630
+caption = "Rolling percentile of the M1-M6 spread (ranked as a share of the front-month price) on each of the last {n} ICE trading days, {first} to {last}; each day is ranked against its own previous 1,260 days. The dashed lines mark {lo} and {hi}; the shaded area on or below the lower line is the bottom tenth, on or above the upper line the top tenth. The latest reading is the marked point."
+source = "Source: {file} ({what})."
+today_label = "{date}: {pct}"
+
+[summary.positioning.chart]
+title = "History: rolling percentile of managed money's net position"
+file = "positioning_futonly_percentiles.csv"
+date_column = "as_of_date"
+filters = { measure = "pct_oi_m_money_net", horizon = "0", window = "rolling260" }
+value_column = "percentile"
+points = 260   # the rolling window, A109, A110
+min_points = 130
+caption = "Rolling percentile of managed money's net position (% of open interest) in each of the last {n} weeks, {first} to {last}; each week is ranked against its own previous 260 weeks. The dashed lines mark {lo} and {hi}; the shaded area on or below the lower line is the bottom tenth, on or above the upper line the top tenth. The latest reading is the marked point."
+source = "Source: {file} ({what})."
+today_label = "{date}: {pct}"

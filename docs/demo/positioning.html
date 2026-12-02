@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crude oil dashboard: Positioning: managed money (ICE Brent COT, futures only)</title>
+<style>
+:root { --ink: #1d232a; --muted: #5b6570; --line: #d5dae0; --card: #ffffff; --bg: #f4f6f8; --warn: #8a4b00;
+        --green-bg: #dff3e4; --green-ink: #1e6b34; --amber-bg: #fdecc8; --amber-ink: #7a4a00;
+        --grey-bg: #e8ebee; --grey-ink: #4a525a; --flag-bg: #1f4e8c; --flag-ink: #ffffff; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--ink);
+       font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 32px 0 12px; } h3 { font-size: 16px; margin: 0 0 8px; }
+.muted { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; background: var(--card); font-size: 13px; }
+th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: var(--grey-bg); }
+.wrap { overflow-x: auto; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+.card p { margin: 6px 0; } .card ul { margin: 6px 0; padding-left: 18px; }
+.card p.headline { margin: 10px 0; }
+.headline-value { display: inline-block; font-size: 30px; font-weight: 700; line-height: 1.2; }
+.placeholder { color: var(--muted); background: transparent; border-style: dashed; box-shadow: none; }
+.label { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.label-current { background: var(--green-bg); color: var(--green-ink); }
+.label-stale { background: var(--amber-bg); color: var(--amber-ink); }
+.label-warn { background: var(--amber-bg); color: var(--amber-ink); }
+.label-flag { background: var(--flag-bg); color: var(--flag-ink); }
+.label-none { background: var(--grey-bg); color: var(--grey-ink); }
+.label-na { background: var(--grey-bg); color: var(--grey-ink); }
+.label-ok { background: var(--grey-bg); color: var(--grey-ink); }
+a.button { display: inline-block; margin-top: 8px; padding: 5px 14px; border: 1px solid var(--ink); border-radius: 6px;
+           color: var(--ink); background: var(--card); font-weight: 600; text-decoration: none; }
+a.button:hover { background: var(--ink); color: var(--card); }
+.problem { color: var(--warn); }
+pre { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); padding: 8px; font-size: 12px; }
+footer { margin-top: 36px; border-top: 1px solid var(--line); padding-top: 10px; color: var(--muted); font-size: 13px; }
+@media (max-width: 700px) { body { padding: 16px 10px; } .grid { grid-template-columns: minmax(0, 1fr); }
+                            .headline-value { font-size: 26px; } }
+
+details.section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin: 12px 0;
+                  padding: 0 14px; }
+details.section > summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+details.section[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+details.section .card { border: none; box-shadow: none; padding: 8px 0; }
+section.reading li { margin: 6px 0; }
+span.source { color: var(--muted); font-size: 12px; }
+section.howto { border-left: 4px solid var(--line); padding: 2px 14px; margin: 16px 0; color: var(--muted); }
+section.howto h2 { font-size: 15px; margin: 8px 0 4px; } section.howto p { margin: 4px 0; }
+svg.chart-svg { width: 100%; height: auto; max-width: 720px; display: block; }
+.chart-line { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.chart-band { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 5 4; }
+.chart-tenth { fill: var(--grey-bg); }
+.chart-axis { stroke: var(--line); stroke-width: 1; }
+.chart-today { fill: var(--ink); }
+.chart-label { font-size: 11px; fill: var(--muted); }
+.chart-today-label { font-size: 12px; font-weight: 600; fill: var(--ink); paint-order: stroke;
+                     stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+section.reading, section.key-table, section.tenth, section.chart { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+                                   margin: 16px 0; padding: 4px 16px 12px; }
+section.key-table td, section.key-table th { white-space: nowrap; }
+details.tenth-line { margin: 6px 0; }
+details.tenth-line > summary { cursor: pointer; }
+details.tenth-line table { margin: 6px 0 10px; }
+</style>
+</head>
+<body>
+<p class="demo-banner" style="margin:0;padding:10px 16px;background:#fff3cd;color:#5c4400;font-weight:600;text-align:center">SYNTHETIC demo: every figure on this page is invented test data (tests/dashboard/conftest.py), not market data.</p>
+<main>
+<p><a class="button" href="index.html">Back to the dashboard</a></p>
+<h1>Positioning: managed money (ICE Brent COT, futures only)</h1>
+<section class="reading">
+<h2>The reading in plain English</h2>
+<ul>
+<li>Managed money&#x27;s net position is not available. <span class="source">Source: positioning_headline.csv, positioning_futonly_weekly.csv</span></li>
+<li>That is at rolling percentile 0.50 against the previous 260 weeks (about 5 years), within the usual range; against all 400 earlier weeks (expanding) it is at 0.40, also within the usual range, so the two windows agree. <span class="source">Source: positioning_headline.csv, positioning_futonly_weekly.csv</span></li>
+<li>The 1-week and 26-week changes of managed money&#x27;s net position are not available. <span class="source">Source: positioning_futonly_weekly.csv, positioning_futonly_percentiles.csv</span></li>
+<li>The changes in open interest are not available. <span class="source">Source: positioning_futonly_weekly.csv, positioning_futonly_percentiles.csv</span></li>
+<li>The other trader groups&#x27; positions in their history are not available. <span class="source">Source: positioning_futonly_weekly.csv, positioning_futonly_percentiles.csv</span></li>
+<li>In all, 3 of the 4 rolling percentiles for 3 Mar 2026 are at or below 0.10 or at or above 0.90; 2 of them are open interest or raw contract counts, which move with open interest (listed below). <span class="source">Source: positioning_futonly_percentiles.csv</span></li>
+</ul>
+<p class="problem">Not available: positioning_futonly_weekly.csv not found.</p>
+<p class="problem">Not available: positioning_futonly_percentiles.csv has no row for pct_oi_prod_merc_net on 2026-03-03.</p>
+</section>
+<section class="howto">
+<h2>How to read this</h2>
+<p>A percentile says where a reading sits among earlier readings of the same measure: 0.80 means it is higher than about 80% of them; at or below 0.10 is the bottom tenth, at or above 0.90 the top tenth.</p>
+<p>The sample size is how many earlier readings it is ranked against (for example 1,260 ICE trading days or 260 weeks, about five years); a percentile from a small sample moves more from one reading to the next.</p>
+</section>
+<section class="key-table">
+<h2>Net positions on 3 Mar 2026, % of open interest</h2>
+<div class="wrap"><table>
+<tr><th>Trader group</th><th>Now (3 Mar 2026)</th><th>1 week ago (not available)</th><th>4 weeks ago (not available)</th><th>13 weeks ago (not available)</th><th>26 weeks ago (not available)</th><th>Rolling percentile now</th></tr>
+<tr><td>Producer/merchant</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+<tr><td>Swap dealers</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+<tr><td>Managed money</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>0.50</td></tr>
+<tr><td>Other reportables</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+<tr><td>Non-reportables</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+<tr><td>Open interest (contracts)</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+</table></div>
+<p class="muted">Earlier values are read from the weekly row of each base date (base_date_1w, base_date_4w, base_date_13w and base_date_26w in positioning_futonly_weekly.csv), and each is checked to equal now minus its change column within 1e-9. Rolling percentile: last 260 weeks.</p>
+<p class="problem">Not available: positioning_futonly_weekly.csv not found.</p>
+<p class="problem">Not available: positioning_futonly_percentiles.csv has no row for pct_oi_prod_merc_net on 2026-03-03.</p>
+<p class="problem">Not available: positioning_futonly_percentiles.csv has no row for pct_oi_swap_net on 2026-03-03.</p>
+<p class="problem">Not available: positioning_futonly_percentiles.csv has no row for pct_oi_other_rept_net on 2026-03-03.</p>
+<p class="problem">Not available: positioning_futonly_percentiles.csv has no row for pct_oi_nonrept_net on 2026-03-03.</p>
+<p class="problem">Not available: positioning_futonly_percentiles.csv has no row for open_interest on 2026-03-03.</p>
+</section>
+<section class="tenth">
+<h2>In the top or bottom tenth of their last five years</h2>
+<p>3 of the 4 rolling percentiles for 3 Mar 2026 are at or below 0.10 or at or above 0.90.</p>
+<details class="tenth-line">
+<summary>Open interest and raw contract counts, which move with open interest: 2 of 2 (2 in the top tenth, 0 in the bottom tenth)</summary>
+<div class="wrap"><table>
+<tr><th>Measure</th><th>Horizon</th><th>Value</th><th>Earlier readings</th><th>Rolling percentile</th></tr>
+<tr><td>m_money_net</td><td>level</td><td>+6.00</td><td>260</td><td>0.99</td></tr>
+<tr><td>m_money_net</td><td>1-week change</td><td>+6.00</td><td>260</td><td>0.99</td></tr>
+</table></div>
+</details>
+<details class="tenth-line">
+<summary>Managed money, % of open interest: 1 of 2 (1 in the top tenth, 0 in the bottom tenth)</summary>
+<div class="wrap"><table>
+<tr><th>Measure</th><th>Horizon</th><th>Value</th><th>Earlier readings</th><th>Rolling percentile</th></tr>
+<tr><td>pct_oi_m_money_net</td><td>1-week change</td><td>+6.00</td><td>260</td><td>0.99</td></tr>
+</table></div>
+</details>
+<p class="muted">Readings built from the same prices or the same positions overlap, so this count overstates how many separate things are happening (A103).</p>
+</section>
+<section class="chart">
+<h2>History: rolling percentile of managed money&#x27;s net position</h2>
+<p class="problem">Not available: the chart needs at least 130 points from positioning_futonly_percentiles.csv (measure pct_oi_m_money_net, horizon 0, window rolling260); it has 2.</p>
+</section>
+<details class="section">
+<summary>The dashboard card, in full</summary>
+<section class="card" id="card-positioning">
+<h3>Positioning: managed money (ICE Brent COT, futures only)</h3>
+<p class="muted">Data date: 3 Mar 2026. Usable from: 9 Mar 2026.</p>
+<p>Status: <span class="label label-current">current</span> (File status: <span class="label label-ok">ok</span>)</p>
+<p class="headline">Managed-money net position, % of open interest: <span class="headline-value">6.25 % of open interest</span></p>
+<p>Flag: <span class="label label-none">none</span> (rolling, last 260 weeks, about 5 years, rolling percentile 0.50)</p>
+<p>Change: -0.75 percentage points of open interest, change over 1 week</p>
+<p>Evidence: not tested for prediction</p>
+<p>Managed money&#x27;s net position is 6.25% of open interest, within the usual range of the last 260 weeks (rolling percentile 0.50); it changed -0.75 percentage points on the week.</p>
+<p class="muted">Files: positioning_headline.csv</p>
+</section>
+</details>
+<details class="section">
+<summary>Headline file, as written (21 fields)</summary>
+<p class="muted">File: <a href="../positioning_headline.csv">positioning_headline.csv</a>. Modified: 2026-03-12 07:00.</p>
+<div class="wrap"><table>
+<tr><th>name</th><th>value</th></tr>
+<tr><td>name</td><td>positioning.pct_oi_m_money_net</td></tr>
+<tr><td>value</td><td>6.25</td></tr>
+<tr><td>percentile</td><td>0.5</td></tr>
+<tr><td>change_since_last_period</td><td>-0.75</td></tr>
+<tr><td>flag</td><td></td></tr>
+<tr><td>source</td><td>SYNTHETIC COT, Managed Money</td></tr>
+<tr><td>as_of_date</td><td>2026-03-03</td></tr>
+<tr><td>available_from</td><td>2026-03-09</td></tr>
+<tr><td>frequency</td><td>weekly</td></tr>
+<tr><td>status</td><td>ok</td></tr>
+<tr><td>percentile_window</td><td>rolling260</td></tr>
+<tr><td>percentile_expanding</td><td>0.4</td></tr>
+<tr><td>n_prior_expanding</td><td>400</td></tr>
+<tr><td>percentile_rolling260</td><td>0.5</td></tr>
+<tr><td>n_prior_rolling260</td><td>260</td></tr>
+<tr><td>flag_window</td><td>rolling260</td></tr>
+<tr><td>flag_expanding</td><td></td></tr>
+<tr><td>flag_rolling260</td><td></td></tr>
+<tr><td>known_issue</td><td></td></tr>
+<tr><td>prediction</td><td>not tested for prediction</td></tr>
+<tr><td>change_unit</td><td>percentage points of open interest, change over 1 week</td></tr>
+</table></div>
+</details>
+<details class="section">
+<summary>Positions by trader category (contracts and % of open interest) (not available)</summary>
+<p class="muted">File: positioning_futonly_weekly.csv.</p>
+<p class="problem">Not available: positioning_futonly_weekly.csv not found.</p>
+</details>
+<details class="section">
+<summary>Changes over 1, 2, 3, 4, 8, 13, 26 and 52 weeks, with the week each is measured from (not available)</summary>
+<p class="muted">File: positioning_futonly_weekly.csv.</p>
+<p class="problem">Not available: positioning_futonly_weekly.csv not found.</p>
+</details>
+<details class="section">
+<summary>Percentiles of every level and change, expanding and rolling 260 weeks (8 rows)</summary>
+<p class="muted">File: <a href="../positioning_futonly_percentiles.csv">positioning_futonly_percentiles.csv</a>. Modified: 2026-03-12 07:00. Rows for: 2026-03-03.</p>
+<div class="wrap"><table>
+<tr><th>as_of_date</th><th>available_from</th><th>measure</th><th>horizon</th><th>window</th><th>value</th><th>n_prior</th><th>percentile</th><th>zscore</th><th>known_issue</th></tr>
+<tr><td>2026-03-03</td><td>2026-03-09</td><td>m_money_net</td><td>0</td><td>expanding</td><td>6.0</td><td>260</td><td>0.99</td><td>0.0</td><td></td></tr>
+<tr><td>2026-03-03</td><td>2026-03-09</td><td>m_money_net</td><td>0</td><td>rolling260</td><td>6.0</td><td>260</td><td>0.99</td><td>0.0</td><td></td></tr>
+<tr><td>2026-03-03</td><td>2026-03-09</td><td>m_money_net</td><td>1</td><td>expanding</td><td>6.0</td><td>260</td><td>0.99</td><td>0.0</td><td></td></tr>
+<tr><td>2026-03-03</td><td>2026-03-09</td><td>m_money_net</td><td>1</td><td>rolling260</td><td>6.0</td><td>260</td><td>0.99</td><td>0.0</td><td></td></tr>
+<tr><td>2026-03-03</td><td>2026-03-09</td><td>pct_oi_m_money_net</td><td>0</td><td>expanding</td><td>6.0</td><td>260</td><td>0.99</td><td>0.0</td><td></td></tr>
+<tr><td>2026-03-03</td><td>2026-03-09</td><td>pct_oi_m_money_net</td><td>0</td><td>rolling260</td><td>6.0</td><td>260</td><td>0.5</td><td>0.0</td><td></td></tr>
+<tr><td>2026-03-03</td><td>2026-03-09</td><td>pct_oi_m_money_net</td><td>1</td><td>expanding</td><td>6.0</td><td>260</td><td>0.99</td><td>0.0</td><td></td></tr>
+<tr><td>2026-03-03</td><td>2026-03-09</td><td>pct_oi_m_money_net</td><td>1</td><td>rolling260</td><td>6.0</td><td>260</td><td>0.99</td><td>0.0</td><td></td></tr>
+</table></div>
+</details>
+<details class="section">
+<summary>Price relationship: summary (not available)</summary>
+<p class="muted">File: positioning_price_summary.csv.</p>
+<p>Descriptive and in-sample: past position changes set beside EIA Brent price changes over the whole history; windows overlap, so independent observations are far fewer (n_nonoverlap); nothing here was tested out of sample (positioning Phase 6 is deferred, A112).</p>
+<p class="problem">Not available: positioning_price_summary.csv not found.</p>
+</details>
+<details class="section">
+<summary>Price relationship: by percentile bucket (not available)</summary>
+<p class="muted">File: positioning_price_buckets.csv.</p>
+<p>Descriptive and in-sample, as above; a bucket with fewer than 8 non-overlapping observations reads insufficient evidence (A35).</p>
+<p class="problem">Not available: positioning_price_buckets.csv not found.</p>
+</details>
+<details class="section">
+<summary>Analog episodes: summary (not available)</summary>
+<p class="muted">File: positioning_analogs_summary.csv.</p>
+<p>In-sample: the band of plus or minus 0.10 was fixed before any outcome was looked at (A42), but the 13-week change it matches on had already been compared with forward returns in Phase 4 (A47); each row&#x27;s note gives the indicator&#x27;s caveat.</p>
+<p class="problem">Not available: positioning_analogs_summary.csv not found.</p>
+</details>
+<details class="section">
+<summary>Analog episodes: each episode (not available)</summary>
+<p class="muted">File: positioning_analogs_episodes.csv.</p>
+<p>In-sample, as above; the nonoverlap columns mark the episodes counted in n_nonoverlap.</p>
+<p class="problem">Not available: positioning_analogs_episodes.csv not found.</p>
+</details>
+<footer id="footer">
+<p>No signal on this page has been shown to predict price: the futures signals were not supported in a pre-registered backtest, and positioning has not been tested for prediction.</p>
+<p>Percentiles compare each reading with that indicator&#x27;s own history only, not with other indicators.</p>
+<p>A flag (high or low) means the reading is in the top or bottom tenth of its last five years. These readings trend, so flags appear often: read them as labels, not alerts.</p>
+</footer>
+</main>
+</body>
+</html>

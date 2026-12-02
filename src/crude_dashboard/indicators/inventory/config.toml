@@ -1,0 +1,1014 @@
+# Inventory indicator (EIA WPSR, I1.1). Spec: docs/inventory_spec.md; decisions A126-A132.
+# Every id, name, label and date below was read by Claude from the files Max placed on
+# 20 Nov 2026 (data/raw/eia_wpsr/, data/raw/eia_wpsr_checks/), unless marked otherwise.
+
+[wpsr]
+source_dir = "eia_wpsr"                  # items 1-4 (A131); archive copies are never read
+checks_dir = "eia_wpsr_checks"           # items 5-6 (A131, A132)
+series_files = [                         # dnav "Download Series History" files, items 1-3
+  "pet_stoc_wstk_dcu_nus_w.xls",
+  "wstk_crude_by_area_w.xls",
+  "wstk_gasoline_by_area_w.xls",
+  "wstk_distillate_by_area_w.xls",
+]
+notes_file = "wpsr_notes.pdf"            # item 4
+index_file = "wpsr_issue_index.html"     # item 5
+issue_glob = "wpsr_issue_*_table4.csv"   # item 6 as placed (A132 D3)
+unit = "thousand barrels"                # every series name ends "(Thousand Barrels)"
+frequency = "weekly"                     # week ending Friday
+stale_days = 9                           # Max, I1.5 (A146): longest normal gap between issues (9 days), A115 futures precedent
+first_output_date = 2011-08-03           # first release date in the index; no output before (A132 D2)
+
+# The I1.1 series list (PLAN.md I1.1; A132). Matched by EIA id AND exact name; a missing id
+# or a different name stops the build. Names are copied from row 3 of each file's Data 1.
+[wpsr.series]
+WCESTUS1 = "Weekly U.S. Ending Stocks excluding SPR of Crude Oil  (Thousand Barrels)"
+WCSSTUS1 = "Weekly U.S. Ending Stocks of Crude Oil in SPR  (Thousand Barrels)"
+WCRSTUS1 = "Weekly U.S. Ending Stocks of Crude Oil  (Thousand Barrels)"
+WCESTP11 = "Weekly East Coast (PADD 1) Ending Stocks excluding SPR of Crude Oil  (Thousand Barrels)"
+WCESTP21 = "Weekly Midwest (PADD 2) Ending Stocks excluding SPR of Crude Oil  (Thousand Barrels)"
+WCESTP31 = "Weekly Gulf Coast (PADD 3) Ending Stocks excluding SPR of Crude Oil  (Thousand Barrels)"
+WCESTP41 = "Weekly Rocky Mountain (PADD 4) Ending Stocks excluding SPR of Crude Oil  (Thousand Barrels)"
+WCESTP51 = "Weekly West Coast (PADD 5) Ending Stocks excluding SPR of Crude Oil  (Thousand Barrels)"
+W_EPC0_SAX_YCUOK_MBBL = "Weekly Cushing, OK Ending Stocks excluding SPR of Crude Oil  (Thousand Barrels)"
+WGTSTUS1 = "Weekly U.S. Ending Stocks of Total Gasoline  (Thousand Barrels)"
+WGTSTP11 = "Weekly East Coast (PADD 1) Ending Stocks of Total Gasoline  (Thousand Barrels)"
+WGTSTP21 = "Weekly Midwest (PADD 2) Ending Stocks of Total Gasoline  (Thousand Barrels)"
+WGTSTP31 = "Weekly Gulf Coast (PADD 3) Ending Stocks of Total Gasoline  (Thousand Barrels)"
+WGTSTP41 = "Weekly Rocky Mountain (PADD 4) Ending Stocks of Total Gasoline  (Thousand Barrels)"
+WGTSTP51 = "Weekly West Coast (PADD 5) Ending Stocks of Total Gasoline  (Thousand Barrels)"
+WDISTUS1 = "Weekly U.S. Ending Stocks of Distillate Fuel Oil  (Thousand Barrels)"
+WDISTP11 = "Weekly East Coast (PADD 1) Ending Stocks of Distillate Fuel Oil  (Thousand Barrels)"
+WDISTP21 = "Weekly Midwest (PADD 2) Ending Stocks of Distillate Fuel Oil  (Thousand Barrels)"
+WDISTP31 = "Weekly Gulf Coast (PADD 3) Ending Stocks of Distillate Fuel Oil  (Thousand Barrels)"
+WDISTP41 = "Weekly Rocky Mountain (PADD 4) Ending Stocks of Distillate Fuel Oil  (Thousand Barrels)"
+WDISTP51 = "Weekly West Coast (PADD 5) Ending Stocks of Distillate Fuel Oil  (Thousand Barrels)"
+WKJSTUS1 = "Weekly U.S. Ending Stocks of Kerosene-Type Jet Fuel  (Thousand Barrels)"
+WRESTUS1 = "Weekly U.S. Ending Stocks of Residual Fuel Oil  (Thousand Barrels)"
+WPRSTUS1 = "Weekly U.S. Propane and Propylene Ending Stocks Excluding Propylene at Terminal (Thousand Barrels)"
+W_EPPO6_SAE_NUS_MBBL = "Weekly U.S. Ending Stocks of Other Oils (Excluding Fuel Ethanol)  (Thousand Barrels)"
+WTESTUS1 = "Weekly U.S. Ending Stocks excluding SPR of Crude Oil and Petroleum Products  (Thousand Barrels)"
+WTTSTUS1 = "Weekly U.S. Ending Stocks of Crude Oil and Petroleum Products  (Thousand Barrels)"
+
+# Series read only by the checks and labels below, never shown (A132 findings 1-3); same
+# id-and-name rule. `role` is printed in the validation report.
+[wpsr.check_series]
+W_EPC0_SAX_NUS_MBBL = { name = "Weekly U.S. Ending Stocks excluding SPR and including Lease Stock of Crude Oil  (Thousand Barrels)", role = "lease-inclusive crude, as printed before the lease change: revision check and lease_stocks label only (D1)" }
+W_EPLLPZ_SAE_NUS_MBBL = { name = "Weekly U.S. Ending Stocks of Propane and Propylene  (Thousand Barrels)", role = "definition break (D5), not used: break_2015 and propylene_terminals checks only" }
+W_EPOOXE_SAE_NUS_MBBL = { name = "Weekly U.S. Ending Stocks of Fuel Ethanol  (Thousand Barrels)", role = "part of the total-stocks identity only" }
+W_EPC0_SKA_NUS_MBBL = { name = "Weekly U.S. Crude Oil Stocks in Transit (on Ships) from Alaska  (Thousand Barrels)", role = "Table 4 comparison only (not in the PADD sum)" }
+
+# Total products, derived (Max, A132 D4): minuend minus subtrahend, on weeks where both exist.
+[wpsr.derived]
+id = "DERIVED_TOTAL_PRODUCTS"
+name = "U.S. total products excluding SPR (derived: WTESTUS1 - WCESTUS1)"
+minuend = "WTESTUS1"
+subtrahend = "WCESTUS1"
+
+# Identity and sum checks (PLAN.md I1.1): reported with counts, never filled.
+[[wpsr.identity]]
+name = "crude incl. SPR = excl. SPR + SPR"
+total = "WCRSTUS1"
+parts = ["WCESTUS1", "WCSSTUS1"]
+[[wpsr.identity]]
+name = "crude PADD 1-5 = US excl. SPR (Cushing inside PADD 2, Alaska in-transit not in the sum)"
+total = "WCESTUS1"
+parts = ["WCESTP11", "WCESTP21", "WCESTP31", "WCESTP41", "WCESTP51"]
+[[wpsr.identity]]
+name = "gasoline PADD 1-5 = US"
+total = "WGTSTUS1"
+parts = ["WGTSTP11", "WGTSTP21", "WGTSTP31", "WGTSTP41", "WGTSTP51"]
+[[wpsr.identity]]
+name = "distillate PADD 1-5 = US"
+total = "WDISTUS1"
+parts = ["WDISTP11", "WDISTP21", "WDISTP31", "WDISTP41", "WDISTP51"]
+[[wpsr.identity]]
+name = "total incl. SPR = total excl. SPR + SPR"
+total = "WTTSTUS1"
+parts = ["WTESTUS1", "WCSSTUS1"]
+[[wpsr.identity]]
+name = "total excl. SPR = crude + gasoline + fuel ethanol + jet + distillate + residual + propane + other oils"
+total = "WTESTUS1"
+parts = ["WCESTUS1", "WGTSTUS1", "W_EPOOXE_SAE_NUS_MBBL", "WKJSTUS1", "WDISTUS1", "WRESTUS1", "WPRSTUS1", "W_EPPO6_SAE_NUS_MBBL"]
+
+# Revision check (PLAN.md I1.1, A132 D1, D3): the as-published latest-week value of each row
+# must equal the series; the only accepted difference is the lease-stock definition (finding
+# 1): before explained_until the row equals explained_by exactly. Anything else stops.
+[[wpsr.identity]]
+name = "total excl. SPR before 2015-01-02 = the same parts with W_EPLLPZ for propane"
+total = "WTESTUS1"
+parts = ["WCESTUS1", "WGTSTUS1", "W_EPOOXE_SAE_NUS_MBBL", "WKJSTUS1", "WDISTUS1", "WRESTUS1", "W_EPLLPZ_SAE_NUS_MBBL", "W_EPPO6_SAE_NUS_MBBL"]
+before = 2015-01-02
+
+[[wpsr.revision_check]]
+row = "Commercial (Excluding SPR)"
+series = "WCESTUS1"
+explained_by = "W_EPC0_SAX_NUS_MBBL"
+explained_until = 2016-09-30
+known_issue = "lease_stocks"
+[[wpsr.revision_check]]
+row = "SPR"
+series = "WCSSTUS1"
+[[wpsr.revision_check]]
+row = "Total Motor Gasoline"
+series = "WGTSTUS1"
+
+# Definition switches (I1.1b, A141), each located between two consecutive issues Max placed on
+# 22 Nov 2026: the earlier issue prints `week` (and the week before) on the old definition
+# (old_series), the later issue prints `week` again, in its previous-week column, as restated
+# (new_series). `week` must equal the known issue's last labelled week. Any failure stops.
+[[wpsr.switch]]
+known_issue = "lease_stocks"
+row = "Commercial (Excluding SPR)"
+week = 2016-09-30
+old_issue = 2016-10-05
+new_issue = 2016-10-13                   # no issue on 2016-10-12 (index; A132)
+old_series = "W_EPC0_SAX_NUS_MBBL"
+new_series = "WCESTUS1"
+[[wpsr.switch]]
+known_issue = "propylene_terminals"
+row = "Propane/Propylene"
+week = 2020-04-03
+old_issue = 2020-04-08
+new_issue = 2020-04-15
+old_series = "W_EPLLPZ_SAE_NUS_MBBL"
+new_series = "WPRSTUS1"
+
+# Table 4 rows (exact labels as in the CSVs, trailing spaces stripped) and, for the report
+# only, the series each row is compared with. Rows with no series are read but not compared.
+[wpsr.table4]
+encoding = "cp1252"                       # Windows-1252; 0x96 is EIA's "not available" dash
+not_available = "–"                   # the dash as decoded
+scale = 1000                              # million barrels x 1,000 = thousand barrels
+rows = [
+  "Crude Oil", "Commercial (Excluding SPR)", "East Coast (PADD 1)", "Midwest (PADD 2)",
+  "Cushing", "Gulf Coast (PADD 3)", "Rocky Mountain (PADD 4)", "West Coast (PADD 5)",
+  "Alaska In-Transit", "SPR", "Total Motor Gasoline", "Reformulated", "Conventional",
+  "Blending Components", "Fuel Ethanol", "Kerosene-Type Jet Fuel", "Distillate Fuel Oil",
+  "15 ppm sulfur and Under", "> 15 ppm to 500 ppm sulfur", "> 500 ppm sulfur",
+  "Residual Fuel Oil", "Propane/Propylene", "Other Oils", "Unfinished Oils",
+  "Total Stocks (Including SPR)", "Total Stocks (Excluding SPR)",
+]
+[wpsr.table4.compare]
+"Crude Oil" = "WCRSTUS1"
+"East Coast (PADD 1)" = "WCESTP11"
+"Midwest (PADD 2)" = "WCESTP21"
+"Cushing" = "W_EPC0_SAX_YCUOK_MBBL"
+"Gulf Coast (PADD 3)" = "WCESTP31"
+"Rocky Mountain (PADD 4)" = "WCESTP41"
+"West Coast (PADD 5)" = "WCESTP51"
+"Alaska In-Transit" = "W_EPC0_SKA_NUS_MBBL"
+"Fuel Ethanol" = "W_EPOOXE_SAE_NUS_MBBL"
+"Kerosene-Type Jet Fuel" = "WKJSTUS1"
+"Distillate Fuel Oil" = "WDISTUS1"
+"Residual Fuel Oil" = "WRESTUS1"
+"Propane/Propylene" = "WPRSTUS1"
+"Other Oils" = "W_EPPO6_SAE_NUS_MBBL"
+"Total Stocks (Excluding SPR)" = "WTESTUS1"
+
+# Known issues (A22 format "<id> (<date>): <note>; affects <measures>"). Each has a check
+# that it still matches the data; a label that stops matching stops the build (CLAUDE.md).
+# lease_stocks (A132 D1): every week up to `until`; holds while W_EPC0_SAX_NUS_MBBL ends on `until`.
+[wpsr.known_issues.lease_stocks]
+until = 2016-09-30
+note = "as published included lease stocks; EIA restated"   # wording of A132 D1
+series = ["WCESTUS1", "WCRSTUS1", "WCESTP11", "WCESTP21", "WCESTP31", "WCESTP41", "WCESTP51", "WTESTUS1", "WTTSTUS1"]
+lease_series = "W_EPC0_SAX_NUS_MBBL"
+# propylene_terminals (A132 D6, confirmed by Max, A133): every week from
+# `from` to `until`; holds while old_series ends on `until` and starts no later than `from`.
+[wpsr.known_issues.propylene_terminals]
+from = 2015-01-02
+until = 2020-04-03
+note = "as published included propylene at terminals; EIA restated"   # wording of A132 D6, confirmed by Max (A133)
+series = ["WPRSTUS1", "WTESTUS1", "WTTSTUS1", "DERIVED_TOTAL_PRODUCTS"]
+old_series = "W_EPLLPZ_SAE_NUS_MBBL"
+# break_2015 (A132 technical choice): weeks before `date`; holds while the total-stocks sum
+# uses old_part before `date` and new_part from `date` (within sum_tolerance, thousand barrels).
+[wpsr.known_issues.break_2015]
+date = 2015-01-02
+note = "definition before 2015-01-02 (propylene at terminals included)"   # wording of A132
+series = ["WTESTUS1", "WTTSTUS1", "DERIVED_TOTAL_PRODUCTS"]
+total = "WTESTUS1"
+common_parts = ["WCESTUS1", "WGTSTUS1", "W_EPOOXE_SAE_NUS_MBBL", "WKJSTUS1", "WDISTUS1", "WRESTUS1", "W_EPPO6_SAE_NUS_MBBL"]
+old_part = "W_EPLLPZ_SAE_NUS_MBBL"
+new_part = "WPRSTUS1"
+sum_tolerance = 4                        # largest rounding difference seen, 20 Nov 2026
+# totals_2016 (A132 finding 3): one week; holds while sum(parts) - total equals `gap` that week.
+[wpsr.known_issues.totals_2016]
+date = 2016-09-30
+gap = 30632
+note = "total 30,632 below the sum of its parts"
+series = ["WTESTUS1", "WTTSTUS1", "DERIVED_TOTAL_PRODUCTS"]
+total = "WTESTUS1"
+parts = ["WCESTUS1", "WGTSTUS1", "W_EPOOXE_SAE_NUS_MBBL", "WKJSTUS1", "WDISTUS1", "WRESTUS1", "WPRSTUS1", "W_EPPO6_SAE_NUS_MBBL"]
+
+# Notes quoted in the validation report, read from wpsr_notes.pdf (item 4) on 20 Nov 2026.
+# Each must be found in the PDF's text, else the build stops.
+[wpsr.notes]
+quotes = [
+  "Crude oil stocks include those domestic and Customs-cleared foreign crude oil stocks held at refineries, in pipelines, in lease tanks, and in transit to refineries.",
+  "Beginning with data for January 2005 monthly and annual total crude oil and petroleum products stocks do not include lease stocks.",
+  "Nonfuel use propylene data collected from bulk terminal facilities only.",
+  "Data may not add to total due to independent rounding.",
+  "Propane/propylene was included with other oils prior to 2004.",
+  "Ethanol was included with other oils prior to June 4, 2010.",
+  "Other oils stocks includes unfinished oils beginning on June 4, 2010.",
+]
+
+# ---------------------------------------------------------------- EIA STEO (I1.2)
+# Read by Claude from the five sample releases Max placed on 22 Nov 2026 (A142): EIA's
+# "monthly data tables" Excel files from the STEO archive page, saved as steo_YYYY-MM.<ext>.
+[steo]
+source_dir = "eia_steo"                  # items 8-9; archive copies (eia_steo_archive/) are never read
+file_pattern = '^steo_(\d{4})-(\d{2})\.(xls|xlsx)$'
+release_dates_file = "steo_release_dates.csv"   # item 10, typed by Max from the archive page
+unit = "million barrels"                 # every inventory section heading says "(million barrels)"
+frequency = "monthly"                    # end of month
+stale_days = 40                          # unsourced (A128 item 8); not used while STEO has no role (A146)
+no_data = "-"                            # "- = no data available" (the tables' own notes)
+required = ["pasc_us", "pasc_oecd_t3", "COSXPUS", "MGTSPUS", "DFPSPUS", "PASXPUS", "COSQPUS"]
+months_per_table = 72                    # every table: Jan of the begin year to Dec five years later (as read)
+other_table_prefixes = ["3", "4"]         # petroleum tables listed in the report only (not gas, coal)
+# Other inventory rows (report only): a coded row whose label has inventory_word, or one under a
+# label-only heading with both inventory_word and heading_unit (case-insensitive).
+inventory_word = "inventor"
+heading_unit = "million barrels"
+toc_code = "Table of Contents"            # column A of each table's title row, not a row code
+note_key = "The approximate break between historical and forecast values is shown with "
+# A label-only row ends an inventory section when it starts with one of these (footnotes and the
+# "- = no data available" line, as read); any other label-only row inside a section stops.
+section_end_prefixes = ["(", "- = no data available"]
+
+# The Dates sheet: label in column A (exact, as read), value in column D.
+[steo.dates]
+forecast_month = "Forecast Month -"
+begin_year = "Table Beginning Year--- "
+last_historical = "Last Historical Month--- "                 # 2020-01, 2025-11, 2026-11 only
+modeling_completion = "Modeling and analysis completion - "  # 2025-11, 2026-11 only
+
+# The two tables read. title_prefix: start of cell B1. sections: the inventory section headings
+# as read (stripped); subheaders: label-only rows allowed inside a section.
+[steo.tables.3atab]
+title_prefix = "Table 3a."
+sections = [
+  "End-of-period Inventories (million barrels)",
+  "End-of-period Commercial Crude Oil and Other Liquids Inventories (million barrels)",
+  "End-of-period commercial crude oil and other liquids inventories (million barrels)",
+]
+subheaders = []
+[steo.tables.4atab]
+title_prefix = "Table 4a."
+sections = ["End-of-period Inventories (million barrels)", "End-of-period inventories (million barrels)"]
+subheaders = ["Commercial Inventory"]
+
+# The break marker each table's note names (text after "shown with", as read). A note naming a
+# marker the rows do not show stops the step, except the exceptions below.
+[steo.markers]
+"historical data printed in bold; estimates and forecasts in italics." = "italic"
+"historical data with no shading; estimates and forecasts are shaded gray." = "shading"
+# Cell fills as read from the .xlsx files: gray = projected; white or no fill = historical.
+[steo.fills]
+gray = { type = "theme", value = 0, tint = -0.0499893185216834 }
+white = [{ type = "indexed", value = 9, tint = 0.0 }, { type = "theme", value = 0, tint = 0.0 }]
+
+# Max's ruling (22 Nov 2026, A142): in these releases Table 3a's note names bold/italic, but the
+# table marks the break only by gray shading; the shading is used, it must agree with the Dates
+# sheet's Last Historical Month, and the releases are labelled with known_issue.
+[[steo.note_exception]]
+table = "3atab"
+releases = ["2025-11", "2026-11"]
+note_marker = "italic"
+use = "shading"
+known_issue = "steo_note_3a"
+note = "Table 3a note names bold/italic; the file marks the break by gray shading only"
+
+# Inventory rows by EIA row code (column A) and accepted labels (column B, stripped), as read.
+# A coded row in an inventory section that is not listed here, or listed with another label,
+# stops the step. Definition changes across releases are noted, never merged.
+[steo.series]
+pasc_oecd_t3 = { table = "3atab", labels = ["OECD Commercial Inventory", "OECD total"] }
+pasc_us = { table = "3atab", labels = ["U.S. Commercial Inventory", "United States"] }
+pasc_ooecd_t3 = { table = "3atab", labels = ["Other OECD"] }            # 2025-11, 2026-11 only
+PASXPUS = { table = "4atab", labels = ["Total Commercial Inventory", "Total commercial inventory"] }
+COSXPUS = { table = "4atab", labels = ["Crude Oil (excluding SPR)", "Crude oil (excluding SPR)"] }
+PPPSPUS = { table = "4atab", labels = ["Pentanes Plus"] }               # 2010-01 only
+LGPSPUS = { table = "4atab", labels = ["Liquefied Petroleum Gas"] }     # 2010-01 only
+NLPSPUS = { table = "4atab", labels = ["Hydrocarbon Gas Liquids", "Hydrocarbon gas liquids"] }  # from 2015-01
+UOPSPUS = { table = "4atab", labels = ["Unfinished Oils", "Unfinished oils"] }
+OHPSPUS = { table = "4atab", labels = ["Other HC/Oxygenates", "Other hydrocarbons and oxygenates"] }
+MGTSPUS = { table = "4atab", labels = ["Total Motor Gasoline", "Total motor gasoline"] }
+MGPSPUS = { table = "4atab", labels = ["Finished Motor Gasoline"] }     # to 2020-01
+MBPSPUS = { table = "4atab", labels = ["Motor Gasoline Blend Comp."] }  # to 2020-01
+JFPSPUS = { table = "4atab", labels = ["Jet Fuel", "Jet fuel"] }
+DFPSPUS = { table = "4atab", labels = ["Distillate Fuel Oil", "Distillate fuel oil"] }
+RFPSPUS = { table = "4atab", labels = ["Residual Fuel Oil", "Residual fuel oil"] }
+PSPSPUS = { table = "4atab", labels = ["Other Oils (f)", "Other Oils (g)", "Other oils (i)"] }
+COSQPUS = { table = "4atab", labels = ["Crude Oil in SPR", "Crude oil in SPR (e)"] }
+DFSQPUS = { table = "4atab", labels = ["Heating Oil Reserve"] }         # 2010-01 only
+
+# Identities, report only (floats as published; the largest absolute difference is shown).
+[[steo.identity]]
+name = "US commercial: Table 3a pasc_us = Table 4a PASXPUS"
+total = "pasc_us"
+parts = ["PASXPUS"]
+[[steo.identity]]
+name = "OECD = United States + Other OECD"
+total = "pasc_oecd_t3"
+parts = ["pasc_us", "pasc_ooecd_t3"]
+
+# ---------------------------------------------------------------- JODI Oil World Database (I1.3)
+# Read by Claude from the files Max placed on 22 Nov 2026 (A143, A144): the 50 yearly CSVs
+# (jodidata.org > Oil > Database > data downloads, "Extended Primary/Secondary CSV") and the
+# JODI documents. Archive copies (data/raw/jodi_archive/) are never read by the loader; the
+# real-data tests compare them by SHA-256.
+[jodi]
+source_dir = "jodi"
+archive_dir = "jodi_archive"              # read by the real-data tests only
+encoding = "utf-8"
+header = ["REF_AREA", "TIME_PERIOD", "ENERGY_PRODUCT", "FLOW_BREAKDOWN", "UNIT_MEASURE",
+          "OBS_VALUE", "ASSESSMENT_CODE"]  # every file, as read
+first_month = "2002-01"                   # data downloads page: "from January 2002"
+area_pattern = '^[A-Z]{2}$'               # code list p.1: ISO 3166-1 alpha-2 (Kosovo excepted)
+month_pattern = '^(\d{4})-(0[1-9]|1[0-2])$'   # code list p.1: "yyyy-mm", ISO 8601
+number_pattern = '^-?\d+(\.\d+)?$'        # values as published (decimal text kept)
+flow = "CLOSTLV"                          # code list p.1: Closing stocks (both tables)
+unit = "KBBL"                             # code list p.2: Thousand Barrels (kbbl)
+other_units = ["KTONS", "KL"]             # Max (A144): KBBL "-" while one of these has a number
+no_value_symbol = "-"                     # Max (A144): no value, kept, labelled
+no_value_label = "meaning not defined in the saved JODI documents"
+coverage_since = ["2002-01", "2012-01"]   # PLAN I1.3: every month since 2002, since 2012
+coverage_last_months = 36                 # and in the last 36 months
+stale_days = 45                           # unsourced (A128 item 8); counted from the download date
+# KBBL "-" while KTONS or KL has a number in a member country (Max, A144): the build stops until
+# Max has seen each row; a row he has seen is listed as { code, month, product, seen = date }.
+kbbl_gap_seen = [
+  { code = "FI", month = "2026-09", product = "CRUDEOIL", seen = "2026-11-22" },   # kept as a gap
+  { code = "FI", month = "2026-09", product = "TOTPRODS", seen = "2026-11-22" },   # kept as a gap
+]
+
+# Read products: one per table (code list p.1).
+[jodi.read]
+primary = "CRUDEOIL"                      # Crude oil (incl. lease condensate, excl. NGL: Definitions page)
+secondary = "TOTPRODS"                    # Total oil products
+
+# Code list (jodi_short_names.pdf, "A Guide on JODI-Oil World Database Item Names", last
+# update September 2017). Any code in a file that is not listed here stops.
+[jodi.codes.products]
+primary = { CRUDEOIL = "Crude oil", NGL = "NGL", OTHERCRUDE = "Other", TOTCRUDE = "Total" }
+secondary = { LPG = "Liquefied petroleum gases", NAPHTHA = "Naphtha", GASOLINE = "Motor and aviation gasoline", KEROSENE = "Kerosenes", JETKERO = "of which: kerosene type jet fuel", GASDIES = "Gas/diesel oil", RESFUEL = "Fuel oil", ONONSPEC = "Other oil products", TOTPRODS = "Total oil products" }
+[jodi.codes.flows]
+primary = { INDPROD = "Production", OSOURCES = "From other sources", TOTIMPSB = "Imports", TOTEXPSB = "Exports", TRANSBAK = "Products transferred/Backflows", DIRECUSE = "Direct use", STOCKCH = "Stock change", STATDIFF = "Statistical difference", REFINOBS = "Refinery intake", CLOSTLV = "Closing stocks" }
+secondary = { REFGROUT = "Refinery output", RECEIPTS = "Receipts", TOTIMPSB = "Imports", TOTEXPSB = "Exports", PTRANSF = "Products transferred", IPTRANSF = "Interproduct transfers", STOCKCH = "Stock change", STATDIFF = "Statistical difference", TOTDEMO = "Demand", CLOSTLV = "Closing stocks" }
+[jodi.codes.units]
+KBD = "Thousand Barrels per day (kb/d)"
+KBBL = "Thousand Barrels (kbbl)"
+KL = "Thousand Kilolitres (kl)"
+KTONS = "Thousand Metric Tons (kmt)"
+CONVBBL = "Conversion factor barrels/ktons"
+[jodi.codes.assessment]                   # code list p.2 "Colour Codes"; data downloads page: 1 blue, 2 yellow, 3 white
+"1" = "results of the assessment show reasonable levels of comparability (blue)"
+"2" = "consult metadata / use with caution (yellow)"
+"3" = "data has not been assessed (white)"
+"4" = "data under verification (purple, manual p.86)"
+
+# Country notes (jodi_country_notes.xlsx), as read: one sheet per organisation with columns
+# COUNTRY, NOTE TYPE, NOTE; a "Country names" sheet with ShortName, Name, NewName (= code).
+[jodi.notes]
+file = "jodi_country_notes.xlsx"
+names_sheet = "Country names"
+names_header = ["ShortName", "Name", "NewName"]
+note_sheets = ["APEC", "EUROSTAT", "IEA", "OLADE", "OPEC", "UNSD"]
+note_header = ["COUNTRY", "NOTE TYPE", "NOTE"]
+unit_note_type = "Reporting unit and mass/volume unit conversion factors"
+listed_note_types = ["Country specific notes", "Outstanding data issues"]   # shown per member; matched with whitespace normalised
+# A member's barrel figures are labelled as converted from metric tons only when every one of its
+# reporting-unit notes contains one of these phrases (whitespace and case normalised) and none
+# says otherwise (Max, A144: only where a JODI document says so).
+tonnes_phrases = ["the original data are reported in metric tons and then converted to volume units",
+                  "the original data in metric tons are converted to volume units"]
+tonnes_label = "converted by JODI from metric tons (country notes)"
+other_basis_label = "reporting unit not classified (outside OECD Europe and OECD Asia Oceania)"
+
+# Region definitions (Q8, A129): data/raw/regions/region_definitions.pdf, IEA "Oil information:
+# database documentation", April 2026 edition, geographical coverage table pp. 24-25. Current
+# membership applied to all history. iea = the IEA's name; notes = the name in the country notes'
+# "Country names" sheet (checked); code = its NewName (checked against the CSVs).
+[jodi.regions_source]
+file = "region_definitions.pdf"
+dir = "regions"
+citation = "IEA, Oil information: database documentation (April 2026 edition), pp. 24-25"
+
+[[jodi.region]]
+name = "OECD Europe"
+members = [
+  { iea = "Austria", notes = "Austria", code = "AT" },
+  { iea = "Belgium", notes = "Belgium", code = "BE" },
+  { iea = "Czech Republic", notes = "Czech Republic", code = "CZ" },
+  { iea = "Denmark", notes = "Denmark", code = "DK" },
+  { iea = "Estonia", notes = "Estonia", code = "EE" },
+  { iea = "Finland", notes = "Finland", code = "FI" },
+  { iea = "France", notes = "France", code = "FR" },
+  { iea = "Germany", notes = "Germany", code = "DE" },
+  { iea = "Greece", notes = "Greece", code = "GR" },
+  { iea = "Hungary", notes = "Hungary", code = "HU" },
+  { iea = "Iceland", notes = "Iceland", code = "IS" },
+  { iea = "Ireland", notes = "Ireland", code = "IE" },
+  { iea = "Italy", notes = "Italy", code = "IT" },
+  { iea = "Latvia", notes = "Latvia", code = "LV" },
+  { iea = "Lithuania", notes = "Lithuania", code = "LT" },
+  { iea = "Luxembourg", notes = "Luxembourg", code = "LU" },
+  { iea = "Netherlands", notes = "Netherlands", code = "NL" },
+  { iea = "Norway", notes = "Norway", code = "NO" },
+  { iea = "Poland", notes = "Poland", code = "PL" },
+  { iea = "Portugal", notes = "Portugal", code = "PT" },
+  { iea = "Slovak Republic", notes = "Slovakia", code = "SK" },
+  { iea = "Slovenia", notes = "Slovenia", code = "SI" },
+  { iea = "Spain", notes = "Spain", code = "ES" },
+  { iea = "Sweden", notes = "Sweden", code = "SE" },
+  { iea = "Switzerland", notes = "Switzerland", code = "CH" },
+  { iea = "Republic of Turkiye", notes = "Turkey", code = "TR" },
+  { iea = "United Kingdom", notes = "United Kingdom", code = "GB" },
+]
+absent = []
+
+[[jodi.region]]
+name = "OECD Asia Oceania"
+members = [
+  { iea = "Australia", notes = "Australia", code = "AU" },
+  { iea = "Japan", notes = "Japan", code = "JP" },
+  { iea = "Korea", notes = "Korea", code = "KR" },
+  { iea = "New Zealand", notes = "New Zealand", code = "NZ" },
+]
+# Listed by the IEA but in neither the JODI CSVs nor the country notes (checked: no IL rows, no
+# "Israel" name); shown on the coverage report as absent, never filled.
+absent = [ { iea = "Israel", code = "IL" } ]
+
+# Definition and methodology points in the manual (jodi_oil_manual.pdf, 2nd edition; PDF page
+# numbers), listed in the validation report. Summaries by Claude, not quotations.
+[[jodi.manual_point]]
+page = 16
+text = "Extended format after the database opened (Nov 2005): 5 products (NGL, Other, Naphtha, kerosene type jet fuel, Other oil products) and 7 flows added; the 2nd edition adds their definitions to the 1st edition (2006)."
+[[jodi.manual_point]]
+page = 47
+text = "Closing stocks (4.9): primary stocks on national territory at month end, including stocks held by importers, refiners, stockholding organisations and governments."
+[[jodi.manual_point]]
+page = 73
+text = "Revisions (6.2): monthly data are frequently revised; the database is live and each monthly update includes revisions to earlier months; revising a month's stock change can revise the previous month's closing level."
+[[jodi.manual_point]]
+page = 86
+text = "Colour coding (8.3.4): blue comparable with other sources, yellow consult metadata, white not assessed, purple under verification."
+[[jodi.file]]
+name = "jodi_primary_2002.csv"
+kind = "primary"
+year = 2002
+original = "annual-csv/primary/2002.csv"
+downloaded = "2026-11-22"
+sha256 = "2446b2e037ef8f346d4c64173b6b428cc37b19bc97a9b5473b4a243ab481aeef"
+
+[[jodi.file]]
+name = "jodi_primary_2003.csv"
+kind = "primary"
+year = 2003
+original = "annual-csv/primary/2003.csv"
+downloaded = "2026-11-22"
+sha256 = "571e55d0e85cb6c64ba8443c6a323c1e4ec56922870649e4415c4aaace3c33f7"
+
+[[jodi.file]]
+name = "jodi_primary_2004.csv"
+kind = "primary"
+year = 2004
+original = "annual-csv/primary/2004.csv"
+downloaded = "2026-11-22"
+sha256 = "2ff526b6f6e2f787a728acfcfcbde8c4c7dddec6e24472dbf327fbd35260c43c"
+
+[[jodi.file]]
+name = "jodi_primary_2005.csv"
+kind = "primary"
+year = 2005
+original = "annual-csv/primary/2005.csv"
+downloaded = "2026-11-22"
+sha256 = "2f96d2e3ba28c651440e4271b1480832e17a6ef619b5214a1d4bb446a30a5a1e"
+
+[[jodi.file]]
+name = "jodi_primary_2006.csv"
+kind = "primary"
+year = 2006
+original = "annual-csv/primary/2006.csv"
+downloaded = "2026-11-22"
+sha256 = "2842cf400968f7afa0d4f9489a40455bb36ff7b41c2d52c835b528b5623f635a"
+
+[[jodi.file]]
+name = "jodi_primary_2007.csv"
+kind = "primary"
+year = 2007
+original = "annual-csv/primary/2007.csv"
+downloaded = "2026-11-22"
+sha256 = "0e20c4fdb76392cb98f02d2fbd2ed54d65a90657bdf35b0659c7d0de4d32dfb6"
+
+[[jodi.file]]
+name = "jodi_primary_2008.csv"
+kind = "primary"
+year = 2008
+original = "annual-csv/primary/2008.csv"
+downloaded = "2026-11-22"
+sha256 = "c6241e59fde359e2393337aea77138d1a450a433741fbb250afcd463e6f2d7d0"
+
+[[jodi.file]]
+name = "jodi_primary_2009.csv"
+kind = "primary"
+year = 2009
+original = "annual-csv/primary/2009.csv"
+downloaded = "2026-11-22"
+sha256 = "4ae8bfbb1c347f74cbc4f3e1b887aee7139279ff9ba748eb1d61fbdce32e75f3"
+
+[[jodi.file]]
+name = "jodi_primary_2010.csv"
+kind = "primary"
+year = 2010
+original = "annual-csv/primary/2010.csv"
+downloaded = "2026-11-22"
+sha256 = "f09983525ec95ec3662b5d4f0962add76b76cab2b66d9bb5edfb535c24a1ed18"
+
+[[jodi.file]]
+name = "jodi_primary_2011.csv"
+kind = "primary"
+year = 2011
+original = "annual-csv/primary/2011.csv"
+downloaded = "2026-11-22"
+sha256 = "96fc9977215392ebb91a460bed880e35ed5e235652b6a96f9988db5991510c10"
+
+[[jodi.file]]
+name = "jodi_primary_2012.csv"
+kind = "primary"
+year = 2012
+original = "annual-csv/primary/2012.csv"
+downloaded = "2026-11-22"
+sha256 = "bfe7e984a6e450d1607302c1dfd1e9047d3106fe400a760e953daa5a3ae6b538"
+
+[[jodi.file]]
+name = "jodi_primary_2013.csv"
+kind = "primary"
+year = 2013
+original = "annual-csv/primary/2013.csv"
+downloaded = "2026-11-22"
+sha256 = "ddc05a9c8bd100e4f6c687f1a34e71b2007737e3f1c156a2b4f236193d4464aa"
+
+[[jodi.file]]
+name = "jodi_primary_2014.csv"
+kind = "primary"
+year = 2014
+original = "annual-csv/primary/2014.csv"
+downloaded = "2026-11-22"
+sha256 = "7a169e850af63a816b549a676bb0f7feb940d95a5fb3cf2cbaf8cd0213f53652"
+
+[[jodi.file]]
+name = "jodi_primary_2015.csv"
+kind = "primary"
+year = 2015
+original = "annual-csv/primary/2015.csv"
+downloaded = "2026-11-22"
+sha256 = "08d761f322d81a10c431321515683ebb9bdd4254dd6273c2c8218cb65e6cab4f"
+
+[[jodi.file]]
+name = "jodi_primary_2016.csv"
+kind = "primary"
+year = 2016
+original = "annual-csv/primary/2016.csv"
+downloaded = "2026-11-22"
+sha256 = "e2689657ff553737c3a58bf6806595e10fbecdb17536a25069fd14ee446ce973"
+
+[[jodi.file]]
+name = "jodi_primary_2017.csv"
+kind = "primary"
+year = 2017
+original = "annual-csv/primary/2017.csv"
+downloaded = "2026-11-22"
+sha256 = "e1ec1e41bce3b3ca8b7fa8f3cefbf03828e10d1900c1d5eae7542a786e13209d"
+
+[[jodi.file]]
+name = "jodi_primary_2018.csv"
+kind = "primary"
+year = 2018
+original = "annual-csv/primary/2018.csv"
+downloaded = "2026-11-22"
+sha256 = "eb9bdb984c4264aa58bc4ec69fa8f1b2b2c1a412f90d52511bb0d76542e895fe"
+
+[[jodi.file]]
+name = "jodi_primary_2019.csv"
+kind = "primary"
+year = 2019
+original = "annual-csv/primary/2019.csv"
+downloaded = "2026-11-22"
+sha256 = "1013d3351fc73d9df268451e7c3698bb6fc856637880e567c3973704247b1a23"
+
+[[jodi.file]]
+name = "jodi_primary_2020.csv"
+kind = "primary"
+year = 2020
+original = "annual-csv/primary/2020.csv"
+downloaded = "2026-11-22"
+sha256 = "fa12a096d21bde2e89da503b77e41ab8f7e7a56a2f00b586331994c5438562ff"
+
+[[jodi.file]]
+name = "jodi_primary_2021.csv"
+kind = "primary"
+year = 2021
+original = "annual-csv/primary/2021.csv"
+downloaded = "2026-11-22"
+sha256 = "5af388bfe0e5f0c443651875c4e6186482cdcbda487172b2898c303d21f36248"
+
+[[jodi.file]]
+name = "jodi_primary_2022.csv"
+kind = "primary"
+year = 2022
+original = "annual-csv/primary/2022.csv"
+downloaded = "2026-11-22"
+sha256 = "e0263b8a33248b154d6d3362de10a6bd7fe2a1f633e62359651c1ac474b86e68"
+
+[[jodi.file]]
+name = "jodi_primary_2023.csv"
+kind = "primary"
+year = 2023
+original = "annual-csv/primary/2023.csv"
+downloaded = "2026-11-22"
+sha256 = "34f170c90f39ec05850a8beee7aa196b83231fa5360662d02737deec0e75d26e"
+
+[[jodi.file]]
+name = "jodi_primary_2024.csv"
+kind = "primary"
+year = 2024
+original = "annual-csv/primary/2024.csv"
+downloaded = "2026-11-22"
+sha256 = "99ffe47ceee11220b16a98c2a66987881b760f1d88f1fe9caa8e62bb9282b6ff"
+
+[[jodi.file]]
+name = "jodi_primary_2025.csv"
+kind = "primary"
+year = 2025
+original = "annual-csv/primary/2025.csv"
+downloaded = "2026-11-22"
+sha256 = "b3dafb7d17f7333ca801f40a7d4b5b78ddd43be6f0c46133d039e2200b4d5555"
+
+[[jodi.file]]
+name = "jodi_primary_2026.csv"
+kind = "primary"
+year = 2026
+original = "primary/primaryyear2026.csv"
+downloaded = "2026-11-22"
+sha256 = "6dd8db502042bbb7a0ccaf33f20803c72d3615439c043c446e8dbf4090faa92f"
+
+[[jodi.file]]
+name = "jodi_secondary_2002.csv"
+kind = "secondary"
+year = 2002
+original = "annual-csv/secondary/2002.csv"
+downloaded = "2026-11-22"
+sha256 = "0fb1d2ab722fbf05291a0a05c7d61397ba0a042e28d822d21f42c2080cab34fa"
+
+[[jodi.file]]
+name = "jodi_secondary_2003.csv"
+kind = "secondary"
+year = 2003
+original = "annual-csv/secondary/2003.csv"
+downloaded = "2026-11-22"
+sha256 = "cc9aa2a45c244e79c0225a9e61c15733aaeb0691987bae9fd1a805d6d9c70a05"
+
+[[jodi.file]]
+name = "jodi_secondary_2004.csv"
+kind = "secondary"
+year = 2004
+original = "annual-csv/secondary/2004.csv"
+downloaded = "2026-11-22"
+sha256 = "3cd1492977f9a33c596c0e37f7d5a5ea76a5f08e26c22904dc93c39f7611a8ff"
+
+[[jodi.file]]
+name = "jodi_secondary_2005.csv"
+kind = "secondary"
+year = 2005
+original = "annual-csv/secondary/2005.csv"
+downloaded = "2026-11-22"
+sha256 = "00d9c15f886c75313627765a7f7b4df25cc8cb73b7c2610014dcaec7fbeb942b"
+
+[[jodi.file]]
+name = "jodi_secondary_2006.csv"
+kind = "secondary"
+year = 2006
+original = "annual-csv/secondary/2006.csv"
+downloaded = "2026-11-22"
+sha256 = "2d34f42ed799854c5fb2154a2d7016f26da957f0f23b3f4a53d1a16261b2989b"
+
+[[jodi.file]]
+name = "jodi_secondary_2007.csv"
+kind = "secondary"
+year = 2007
+original = "annual-csv/secondary/2007.csv"
+downloaded = "2026-11-22"
+sha256 = "c665365ccb0d7241ce41574be9635f31ab8aa208d995bcaf203f11ec7f1daf4d"
+
+[[jodi.file]]
+name = "jodi_secondary_2008.csv"
+kind = "secondary"
+year = 2008
+original = "annual-csv/secondary/2008.csv"
+downloaded = "2026-11-22"
+sha256 = "f7853e8bc6fddc99a2328a1fa3e6dd162a2dd5d6c255ee12f59c50a78ab57e5e"
+
+[[jodi.file]]
+name = "jodi_secondary_2009.csv"
+kind = "secondary"
+year = 2009
+original = "annual-csv/secondary/2009.csv"
+downloaded = "2026-11-22"
+sha256 = "2438d91fcb334402058b39c3d9468e849e37795179ec008e6e3785535522ce14"
+
+[[jodi.file]]
+name = "jodi_secondary_2010.csv"
+kind = "secondary"
+year = 2010
+original = "annual-csv/secondary/2010.csv"
+downloaded = "2026-11-22"
+sha256 = "3825087a5e49a9e42acd2ca050492e20ca07e3cca166843c17baa5c9039eae37"
+
+[[jodi.file]]
+name = "jodi_secondary_2011.csv"
+kind = "secondary"
+year = 2011
+original = "annual-csv/secondary/2011.csv"
+downloaded = "2026-11-22"
+sha256 = "fdec1ddf7b7ea071b16ac1b1427b1bedb576bbdcd0aa9990c927f7241ea1412b"
+
+[[jodi.file]]
+name = "jodi_secondary_2012.csv"
+kind = "secondary"
+year = 2012
+original = "annual-csv/secondary/2012.csv"
+downloaded = "2026-11-22"
+sha256 = "e61d72f18ad1c4e8e43ac42a3b0af9f6f6491ddc3918830ccf56f15dad337c3f"
+
+[[jodi.file]]
+name = "jodi_secondary_2013.csv"
+kind = "secondary"
+year = 2013
+original = "annual-csv/secondary/2013.csv"
+downloaded = "2026-11-22"
+sha256 = "d301ed1a40df08a3e234c2a638b3f49013866f234f3b87462418da5ed8005447"
+
+[[jodi.file]]
+name = "jodi_secondary_2014.csv"
+kind = "secondary"
+year = 2014
+original = "annual-csv/secondary/2014.csv"
+downloaded = "2026-11-22"
+sha256 = "e24eb6f0f3ad0dae9ae6a58ca3b90aaae920948ad3106aed6587cc891e812e6b"
+
+[[jodi.file]]
+name = "jodi_secondary_2015.csv"
+kind = "secondary"
+year = 2015
+original = "annual-csv/secondary/2015.csv"
+downloaded = "2026-11-22"
+sha256 = "c712a49276fbc2a8b23d287a765c81454ab5fc53233bfaea0d8a71ca803e49c4"
+
+[[jodi.file]]
+name = "jodi_secondary_2016.csv"
+kind = "secondary"
+year = 2016
+original = "annual-csv/secondary/2016.csv"
+downloaded = "2026-11-22"
+sha256 = "057ae19f7c57005fe08eacfacea7684bc2fee210b4b5ae82e9ee63450e1f8628"
+
+[[jodi.file]]
+name = "jodi_secondary_2017.csv"
+kind = "secondary"
+year = 2017
+original = "annual-csv/secondary/2017.csv"
+downloaded = "2026-11-22"
+sha256 = "949d7092b88b0c73b3a904490974e9e9c17c79d83dc20fa47fab16943af97237"
+
+[[jodi.file]]
+name = "jodi_secondary_2018.csv"
+kind = "secondary"
+year = 2018
+original = "annual-csv/secondary/2018.csv"
+downloaded = "2026-11-22"
+sha256 = "459ef2062cb058d904a6bf002f04abc1700319478e2a7e9542909f06801bb806"
+
+[[jodi.file]]
+name = "jodi_secondary_2019.csv"
+kind = "secondary"
+year = 2019
+original = "annual-csv/secondary/2019.csv"
+downloaded = "2026-11-22"
+sha256 = "61b6e497ebb0f787acf1ad24a209e5eaa8d8d28a5acbc8ca9a28849ca454efbd"
+
+[[jodi.file]]
+name = "jodi_secondary_2020.csv"
+kind = "secondary"
+year = 2020
+original = "annual-csv/secondary/2020.csv"
+downloaded = "2026-11-22"
+sha256 = "a924bf08f16f31005e88a58deaa6ac4e713f5d88d94fe7ed615f437da9207fdd"
+
+[[jodi.file]]
+name = "jodi_secondary_2021.csv"
+kind = "secondary"
+year = 2021
+original = "annual-csv/secondary/2021.csv"
+downloaded = "2026-11-22"
+sha256 = "aebdb99e88841fe6b72354690a291f51daf1ab0b3e53c907d14fb75d1a498b9a"
+
+[[jodi.file]]
+name = "jodi_secondary_2022.csv"
+kind = "secondary"
+year = 2022
+original = "annual-csv/secondary/2022.csv"
+downloaded = "2026-11-22"
+sha256 = "c4d588151e533fa8c20d476c81ea7d0e18cec5ea062d86cb57a4dcf94d6cdfb2"
+
+[[jodi.file]]
+name = "jodi_secondary_2023.csv"
+kind = "secondary"
+year = 2023
+original = "annual-csv/secondary/2023.csv"
+downloaded = "2026-11-22"
+sha256 = "58a394d7a1a9276bef36533f6f1e43e642c749cb583afb9d1e226ecf27770cf8"
+
+[[jodi.file]]
+name = "jodi_secondary_2024.csv"
+kind = "secondary"
+year = 2024
+original = "annual-csv/secondary/2024.csv"
+downloaded = "2026-11-22"
+sha256 = "a6f6d90bb498b27d8b72ddcc79e482e18504084150d9cca719c0d0ccb435d280"
+
+[[jodi.file]]
+name = "jodi_secondary_2025.csv"
+kind = "secondary"
+year = 2025
+original = "annual-csv/secondary/2025.csv"
+downloaded = "2026-11-22"
+sha256 = "4069a63a72da83589fb37f165b7e86fa2e2231d005375905eb3da83dbfef7bc0"
+
+[[jodi.file]]
+name = "jodi_secondary_2026.csv"
+kind = "secondary"
+year = 2026
+original = "secondary/secondaryyear2026.csv"
+downloaded = "2026-11-22"
+sha256 = "95ae3db3b2f57f89b0d6fb249f4812aaef1d5a723449080c8d0025f62ce5709b"
+
+[[jodi.document]]
+name = "jodi_oil_manual.pdf"
+original = "_resources/files/downloads/manuals/jodi-oil-2nd-manual.pdf"
+downloaded = "2026-11-22"
+sha256 = "1f69a76f6d026826f3c7203b29bbf0337745b7fe57941490de25a0d719cc98e5"
+
+[[jodi.document]]
+name = "jodi_oil_manual_definitions.pdf"
+original = "oil/support/definitions.aspx (saved from the browser)"
+downloaded = "2026-11-22"
+sha256 = "95dd53597e5595bb0af8b0025e1d5d99c8bf195c890fbd009643284991ebe5fb"
+
+[[jodi.document]]
+name = "jodi_data_downloads.pdf"
+original = "oil/database/data-downloads.aspx (saved from the browser)"
+downloaded = "2026-11-22"
+sha256 = "cc4f018a1fcf9f1e0d8c3f9c679bbe78864a1868f1185992f49f67b7e3a4958a"
+
+[[jodi.document]]
+name = "jodi_short_names.pdf"
+original = "_resources/files/downloads/oil-data/jodi-oil-wdb-item-names-ver2017.pdf"
+downloaded = "2026-11-22"
+sha256 = "741e919c7071a76c75888c828e3931349e2f11e6d88a6048788edaab16cbe33e"
+
+[[jodi.document]]
+name = "jodi_country_notes.xlsx"
+original = "_resources/files/downloads/oil-data/jodi-oil-country-note.xlsx"
+downloaded = "2026-11-22"
+sha256 = "cbf9bfcc5cf2f4bf1fd6be713933e01fedaee1ff1e1f7603476b75eeee497af4"
+
+# ---------------------------------------------------------------- Level table (I2.1, A147)
+# The series chosen at I1.5 (A146): every WPSR series in [wpsr.series] plus the derived total
+# products (US), and the two JODI regions over their fixed country sets. Written by build.py
+# to data/processed/ after both sources validate.
+[levels]
+series_file = "inventory_series.csv"
+levels_file = "inventory_levels.csv"
+unit = "thousand barrels"
+pre_index_label = "before the issue index (2011-08-03): no available_from; prior history only (A132 D2)"
+wpsr_basis = "first published"            # I1.1: series history = as published, except the restated weeks
+wpsr_restated = ["lease_stocks", "propylene_terminals"]   # rows with these labels are "latest revised"
+restated_basis = "latest revised"
+jodi_basis = "latest revised"
+jodi_q3_label = "computed on latest revised values as of {date}, not point-in-time (Q3)"
+jodi_provisional_label = "latest month, provisional"
+jodi_blank_label = "blank: no number for {codes} (A146: a month with any set member missing is blank)"
+
+# WPSR series metadata: region, product, stock type (commercial = excluding SPR; strategic =
+# SPR; combined = including SPR). The definition is the series' own name in the EIA file.
+[levels.wpsr]
+WCESTUS1 = { region = "United States", product = "crude oil", stock_type = "commercial" }
+WCSSTUS1 = { region = "United States", product = "crude oil", stock_type = "strategic" }
+WCRSTUS1 = { region = "United States", product = "crude oil", stock_type = "combined" }
+WCESTP11 = { region = "PADD 1 (East Coast)", product = "crude oil", stock_type = "commercial" }
+WCESTP21 = { region = "PADD 2 (Midwest)", product = "crude oil", stock_type = "commercial" }
+WCESTP31 = { region = "PADD 3 (Gulf Coast)", product = "crude oil", stock_type = "commercial" }
+WCESTP41 = { region = "PADD 4 (Rocky Mountain)", product = "crude oil", stock_type = "commercial" }
+WCESTP51 = { region = "PADD 5 (West Coast)", product = "crude oil", stock_type = "commercial" }
+W_EPC0_SAX_YCUOK_MBBL = { region = "Cushing, OK", product = "crude oil", stock_type = "commercial" }
+WGTSTUS1 = { region = "United States", product = "total motor gasoline", stock_type = "commercial" }
+WGTSTP11 = { region = "PADD 1 (East Coast)", product = "total motor gasoline", stock_type = "commercial" }
+WGTSTP21 = { region = "PADD 2 (Midwest)", product = "total motor gasoline", stock_type = "commercial" }
+WGTSTP31 = { region = "PADD 3 (Gulf Coast)", product = "total motor gasoline", stock_type = "commercial" }
+WGTSTP41 = { region = "PADD 4 (Rocky Mountain)", product = "total motor gasoline", stock_type = "commercial" }
+WGTSTP51 = { region = "PADD 5 (West Coast)", product = "total motor gasoline", stock_type = "commercial" }
+WDISTUS1 = { region = "United States", product = "distillate fuel oil", stock_type = "commercial" }
+WDISTP11 = { region = "PADD 1 (East Coast)", product = "distillate fuel oil", stock_type = "commercial" }
+WDISTP21 = { region = "PADD 2 (Midwest)", product = "distillate fuel oil", stock_type = "commercial" }
+WDISTP31 = { region = "PADD 3 (Gulf Coast)", product = "distillate fuel oil", stock_type = "commercial" }
+WDISTP41 = { region = "PADD 4 (Rocky Mountain)", product = "distillate fuel oil", stock_type = "commercial" }
+WDISTP51 = { region = "PADD 5 (West Coast)", product = "distillate fuel oil", stock_type = "commercial" }
+WKJSTUS1 = { region = "United States", product = "kerosene-type jet fuel", stock_type = "commercial" }
+WRESTUS1 = { region = "United States", product = "residual fuel oil", stock_type = "commercial" }
+WPRSTUS1 = { region = "United States", product = "propane and propylene", stock_type = "commercial" }
+W_EPPO6_SAE_NUS_MBBL = { region = "United States", product = "other oils", stock_type = "commercial" }
+WTESTUS1 = { region = "United States", product = "crude oil and petroleum products", stock_type = "commercial" }
+WTTSTUS1 = { region = "United States", product = "crude oil and petroleum products", stock_type = "combined" }
+DERIVED_TOTAL_PRODUCTS = { region = "United States", product = "total petroleum products", stock_type = "commercial" }
+
+# JODI regional series (A146 decision 2, option A): the sum over the region's members (the
+# [[jodi.region]] lists) less `excluded`, from [jodi] first_month; blank in any month where a
+# set member has no number.
+[[levels.jodi]]
+id = "JODI_OECD_EUROPE_CRUDEOIL"
+region = "OECD Europe"
+product = "CRUDEOIL"
+excluded = [ { code = "LT", reason = "missing 2002-01 to 2002-12 (A146)" } ]
+[[levels.jodi]]
+id = "JODI_OECD_EUROPE_TOTPRODS"
+region = "OECD Europe"
+product = "TOTPRODS"
+excluded = [ { code = "LT", reason = "missing 67 months from 2002 to 2012-08 (A146)" } ]
+[[levels.jodi]]
+id = "JODI_OECD_ASIA_OCEANIA_CRUDEOIL"
+region = "OECD Asia Oceania"
+product = "CRUDEOIL"
+excluded = []
+[[levels.jodi]]
+id = "JODI_OECD_ASIA_OCEANIA_TOTPRODS"
+region = "OECD Asia Oceania"
+product = "TOTPRODS"
+excluded = []
+
+# ---------------------------------------------------------------- Extremity (I2.2, A148)
+# Level and seasonal deviation of every series in the level table, each ranked against its
+# own prior values with core.prior_stats in both windows (A128 item 3, architecture.md).
+[extremity]
+file = "inventory_extremity.csv"
+seasonal_years = 5                        # Q1: mean of the same week (or month) in each of the previous 5 years
+tolerance_days = 3                        # A128 item 2: same week = data date within 3 days of t moved back k years
+decimals = 10                             # tie rounding, as core.prior_stats' default
+# Labels a seasonal deviation takes from its baseline weeks (A132 D1, D6: any statistic whose
+# baseline includes a restated or flagged week). The pre-index timing label (A132 D2) is not
+# carried: it describes the week's availability, and the deviation row has its own.
+carry_labels = ["lease_stocks", "propylene_terminals", "totals_2016"]
+# Rows are written only for data dates with an available_from: pre-index WPSR weeks are prior
+# history only (A132 D2).
+[extremity.windows.weekly]
+min_prior = 156                           # expanding minimum (A128 item 3)
+rolling = 260
+[extremity.windows.monthly]
+min_prior = 36
+rolling = 60
+
+# ---------------------------------------------------------------- Headline (I2.4, A150)
+# One IndicatorOutput row (weekly) for US commercial crude excluding SPR (decision 4, Q1, Q6).
+[headline]
+file = "inventory_headline.csv"
+series = "WCESTUS1"
+measure = "seasonal_dev"                  # Q1: level minus the mean of the same week in the previous 5 years
+change_measure = "change_1"               # Q6: the 1-week change in the level (the weekly build or draw)
+percentile_window = "rolling"             # the flag window (spec Conventions; rolling 260), expanding alongside
+flag_low = 0.10                           # inclusive (spec Conventions)
+flag_high = 0.90
+name = "inventory.us_crude_seasonal_dev"     # Max, 23 Nov 2026 (A151): an id, as the futures and positioning headlines
+source = "EIA Weekly Petroleum Status Report (WPSR), series WCESTUS1"
+value_unit = "thousand barrels"
+change_unit = "thousand barrels, change in the level over 1 week (the weekly build or draw)"
+scope = "US only"
+evidence_status = "not tested for prediction"   # column evidence_status (Max, 23 Nov 2026, A150)
+
+# Direction-word scan (spec "Word scan", as A111 and A118): every inventory output file's
+# column names and text values. The words are A111's list; the build stops on a hit.
+[wordscan]
+pattern = '''bull|bear|\bbuy|\bsell|neutral|direction|upside|downside|signal|predict|forecast|expect|tighten|loosen|crowd|overbought|oversold|go long|go short|squeez|contrarian|rally|\brise|\brising|\bfall(ing|s)?\b|risk[- ]?on|risk[- ]?off|bias|capitulat|revers|stretched|\bcover'''
+# Exemptions, each tied to one file and one column (as A111 ties the positioning note to its
+# headline's prediction column): a cell equal to `value` in that column. Column names are never
+# exempt. Nothing else is exempt. Only the spec's strings (Max, 23 Nov
+# 2026, A150: the two columns that held listed words were renamed, evidence_status and
+# reporting_note, rather than exempted). "evidence, not forecast" joins when the
+# component-5 files exist (I5).
+[[wordscan.exempt]]
+file = "inventory_headline.csv"
+column = "evidence_status"
+value = "not tested for prediction"

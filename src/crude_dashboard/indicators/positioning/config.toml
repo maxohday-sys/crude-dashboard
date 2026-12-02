@@ -1,0 +1,123 @@
+# Brent positioning (ICE Futures Europe COT). Decisions: docs/assumptions.md.
+
+source_dir = "ice_cot"            # data/raw/ice_cot/
+file_glob = "COTHist*.csv"
+reference_file = "COTHist2011.csv"  # header every other file is checked against
+frequency = "weekly"
+
+[lag]
+# available_from = Monday after the first Friday strictly after the as-of date,
+# plus this many days. No release dates exist in the files (A5).
+extra_lag_days = 0
+
+[markets]
+futonly = "ICE Brent Crude Futures - ICE Futures Europe"
+
+# Combined series is spliced across two market names (A1).
+[[markets.combined]]
+name = "ICE Brent Crude Futures - ICE Futures Europe"
+last = 2013-03-05
+
+[[markets.combined]]
+name = "ICE Brent Crude Futures and Options - ICE Futures Europe"
+first = 2013-03-12
+
+[identity]
+# FutOnly must be exact. Combined: |deviation| <= tolerance passes, larger warns (A4).
+combined_tolerance = 3
+
+[continuity]
+# The only as-of dates allowed to be Mondays instead of Tuesdays (A8).
+allowed_mondays = [2012-12-24, 2012-12-31, 2018-12-24, 2018-12-31]
+
+[percentiles]
+# Point-in-time, vs prior non-blank values only; current week excluded (A25).
+min_prior = 156        # expanding window minimum
+rolling_window = 260   # rolling window: exactly the last 260 non-blank prior values
+tie_decimals = 10      # values are compared after rounding to this many decimals
+
+[percentiles.a15_sensitivity]
+# One-off check (A27). Levels: drop these date ranges from the series. Changes: drop
+# the change values whose window spans the A15 jump.
+measures = ["swap_spread"]
+level_drops = [[2021-01-12, 2021-01-12], [2021-01-12, 2021-01-26]]
+threshold = 0.05
+bands = [0.1, 0.9]
+
+# EIA Brent spot price, outcomes only (Phase 4). The loader reads exactly this file;
+# never data/raw/price_archive/ (A30). The fixed layout is checked by the shared
+# loader in core/sources/eia_spot.py.
+[price]
+source_dir = "price"               # data/raw/price/
+file = "rbrted.xls"
+
+# Phase 4: price vs position changes, descriptive only (A31-A35).
+[outcomes]
+horizons = [4, 8, 13, 26]
+measures = ["m_money_net", "pct_oi_m_money_net", "m_money_long", "m_money_short"]
+entry_cap_days = 4      # forward entry: first price on available_from .. available_from + 4 days
+min_nonoverlap = 8      # fewer non-overlapping observations -> "insufficient evidence"
+bands = [0.1, 0.9]      # expanding-percentile buckets: < 0.1, 0.1-0.9, > 0.9
+
+# Phase 5: analog episodes for the latest week, descriptive only (A42 onward).
+# The band is fixed before looking at outcomes; sensitivity bands are reported,
+# labelled, and never used to choose it.
+[analogs]
+level = "pct_oi_m_money_net"            # expanding percentile of the level
+change = "chg_13w_pct_oi_m_money_net"   # expanding percentile of the 13-week change
+band = 0.10             # a past week matches when both percentiles are within +/- band (inclusive)
+sensitivity_bands = [0.05, 0.15]
+gap_weeks = 4           # a match more than 4 weeks after the previous match starts a new episode
+horizons = [4, 13, 26]  # weeks (the spec's 1, 3 and 6 months)
+price_lag_days = 7      # unknown EIA lag (A33): prices read only up to as-of - 7 days
+min_nonoverlap = 8      # fewer non-overlapping episodes -> "insufficient evidence"
+
+# Dashboard headline (readiness block R2-R4, Max 18 Nov 2026; A109). One row for
+# the latest week, written to data/processed/positioning_headline.csv by the build.
+# percentile_window: the IndicatorOutput percentile is the rolling-260 level percentile
+# (decided by Max 18 Nov 2026, as the futures headline, futures A91); the expanding one
+# (A9) is kept alongside in its own column.
+[headline]
+measure = "pct_oi_m_money_net"   # must be a share of OI (pct_oi_*)
+percentile_window = "rolling260"
+# Unusual flag (R3, Max 18 Nov 2026; A110): a descriptive label only, never a signal (A9).
+# The futures bounds (futures config [headline], A91), both inclusive. The dashboard flag
+# (IndicatorOutput flag) uses percentile_window; the expanding flag is kept alongside.
+flag_low = 0.10    # "low" at or below
+flag_high = 0.90   # "high" at or above
+# R4 (Max 18 Nov 2026; A111): no positioning output makes a direction claim. The headline
+# says so in its own column; no positioning signal has been tested (Phase 6 deferred).
+prediction = "not tested for prediction"
+
+# Known data issues: values are kept unchanged and labelled (A15, A22). A row is
+# labelled when the issue date is the row itself or lies inside one of its change
+# windows (base < date <= as-of). "affects" lists the measures whose output flag
+# carries the label; * matches any suffix.
+[[known_issues]]
+id = "A15"
+date = 2021-01-12
+fields = ["swap_spread"]
+affects = ["swap_spread", "open_interest", "pct_oi_*"]
+note = "unverified outlier, swap_spread +34.4% in one week; real move or ICE reporting change"
+
+# Field -> ordered list of accepted column names. Exactly one must be present per
+# file, at the same index as in the reference header (A2).
+[columns]
+market = ["Market_and_Exchange_Names"]
+date_yymmdd = ["As_of_Date_In_Form_YYMMDD"]
+date_mdy = ["As_of_Date_Form_MM/DD/YYYY"]
+futonly_or_combined = ["FutOnly_or_Combined"]
+open_interest = ["Open_Interest_All"]
+prod_merc_long = ["Prod_Merc_Positions_Long_All"]
+prod_merc_short = ["Prod_Merc_Positions_Short_All"]
+swap_long = ["Swap_Positions_Long_All"]
+swap_short = ["Swap__Positions_Short_All", "Swap_Positions_Short_All"]
+swap_spread = ["Swap__Positions_Spread_All", "Swap_Positions_Spread_All"]
+m_money_long = ["M_Money_Positions_Long_All"]
+m_money_short = ["M_Money_Positions_Short_All"]
+m_money_spread = ["M_Money_Positions_Spread_All"]
+other_rept_long = ["Other_Rept_Positions_Long_All"]
+other_rept_short = ["Other_Rept_Positions_Short_All"]
+other_rept_spread = ["Other_Rept_Positions_Spread_All"]
+nonrept_long = ["NonRept_Positions_Long_All"]
+nonrept_short = ["NonRept_Positions_Short_All"]

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crude oil dashboard: Inventory: US commercial crude oil stocks (EIA weekly, excluding SPR)</title>
+<style>
+:root { --ink: #1d232a; --muted: #5b6570; --line: #d5dae0; --card: #ffffff; --bg: #f4f6f8; --warn: #8a4b00;
+        --green-bg: #dff3e4; --green-ink: #1e6b34; --amber-bg: #fdecc8; --amber-ink: #7a4a00;
+        --grey-bg: #e8ebee; --grey-ink: #4a525a; --flag-bg: #1f4e8c; --flag-ink: #ffffff; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--ink);
+       font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 32px 0 12px; } h3 { font-size: 16px; margin: 0 0 8px; }
+.muted { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; background: var(--card); font-size: 13px; }
+th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: var(--grey-bg); }
+.wrap { overflow-x: auto; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+.card p { margin: 6px 0; } .card ul { margin: 6px 0; padding-left: 18px; }
+.card p.headline { margin: 10px 0; }
+.headline-value { display: inline-block; font-size: 30px; font-weight: 700; line-height: 1.2; }
+.placeholder { color: var(--muted); background: transparent; border-style: dashed; box-shadow: none; }
+.label { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.label-current { background: var(--green-bg); color: var(--green-ink); }
+.label-stale { background: var(--amber-bg); color: var(--amber-ink); }
+.label-warn { background: var(--amber-bg); color: var(--amber-ink); }
+.label-flag { background: var(--flag-bg); color: var(--flag-ink); }
+.label-none { background: var(--grey-bg); color: var(--grey-ink); }
+.label-na { background: var(--grey-bg); color: var(--grey-ink); }
+.label-ok { background: var(--grey-bg); color: var(--grey-ink); }
+a.button { display: inline-block; margin-top: 8px; padding: 5px 14px; border: 1px solid var(--ink); border-radius: 6px;
+           color: var(--ink); background: var(--card); font-weight: 600; text-decoration: none; }
+a.button:hover { background: var(--ink); color: var(--card); }
+.problem { color: var(--warn); }
+pre { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); padding: 8px; font-size: 12px; }
+footer { margin-top: 36px; border-top: 1px solid var(--line); padding-top: 10px; color: var(--muted); font-size: 13px; }
+@media (max-width: 700px) { body { padding: 16px 10px; } .grid { grid-template-columns: minmax(0, 1fr); }
+                            .headline-value { font-size: 26px; } }
+
+details.section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin: 12px 0;
+                  padding: 0 14px; }
+details.section > summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+details.section[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+details.section .card { border: none; box-shadow: none; padding: 8px 0; }
+section.reading li { margin: 6px 0; }
+span.source { color: var(--muted); font-size: 12px; }
+section.howto { border-left: 4px solid var(--line); padding: 2px 14px; margin: 16px 0; color: var(--muted); }
+section.howto h2 { font-size: 15px; margin: 8px 0 4px; } section.howto p { margin: 4px 0; }
+svg.chart-svg { width: 100%; height: auto; max-width: 720px; display: block; }
+.chart-line { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.chart-band { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 5 4; }
+.chart-tenth { fill: var(--grey-bg); }
+.chart-axis { stroke: var(--line); stroke-width: 1; }
+.chart-today { fill: var(--ink); }
+.chart-label { font-size: 11px; fill: var(--muted); }
+.chart-today-label { font-size: 12px; font-weight: 600; fill: var(--ink); paint-order: stroke;
+                     stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+section.reading, section.key-table, section.tenth, section.chart { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+                                   margin: 16px 0; padding: 4px 16px 12px; }
+section.key-table td, section.key-table th { white-space: nowrap; }
+details.tenth-line { margin: 6px 0; }
+details.tenth-line > summary { cursor: pointer; }
+details.tenth-line table { margin: 6px 0 10px; }
+</style>
+</head>
+<body>
+<p class="demo-banner" style="margin:0;padding:10px 16px;background:#fff3cd;color:#5c4400;font-weight:600;text-align:center">SYNTHETIC demo: every figure on this page is invented test data (tests/dashboard/conftest.py), not market data.</p>
+<main>
+<p><a class="button" href="index.html">Back to the dashboard</a></p>
+<h1>Inventory: US commercial crude oil stocks (EIA weekly, excluding SPR)</h1>
+<section class="reading">
+<h2>The reading in plain English</h2>
+<ul>
+<li>US commercial crude stocks and their difference from the 5-year same-week average are not available. <span class="source">Source: inventory_headline.csv, inventory_extremity.csv</span></li>
+<li>That difference is at rolling percentile 0.50 against the previous 260 weeks (about 5 years), within the usual range; against all 2,000 earlier weeks (expanding) it is at 0.40, also within the usual range, so the two windows agree. <span class="source">Source: inventory_headline.csv</span></li>
+<li>The 1-week change and its comparison with the same week of earlier years are not available. <span class="source">Source: inventory_extremity.csv</span></li>
+<li>In all, 1 of the 2 rolling percentiles for the 28 US weekly series on 6 Mar 2026 are at or below 0.10 or at or above 0.90 (listed below). <span class="source">Source: inventory_extremity.csv</span></li>
+<li>The latest OECD Europe figure is not available. <span class="source">Source: inventory_extremity.csv, inventory_levels.csv</span></li>
+<li>The latest OECD Asia Oceania (excluding Israel) figure is not available. <span class="source">Source: inventory_extremity.csv, inventory_levels.csv</span></li>
+</ul>
+<p class="problem">Not available: inventory_levels.csv not found.</p>
+<p class="problem">Not available: inventory_extremity.csv has no baseline_dates for WCESTUS1 seasonal_dev on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCESTUS1 change_1 rolling on 2026-03-06.</p>
+</section>
+<section class="howto">
+<h2>How to read this</h2>
+<p>A percentile says where a reading sits among earlier readings of the same measure: 0.80 means it is higher than about 80% of them; at or below 0.10 is the bottom tenth, at or above 0.90 the top tenth.</p>
+<p>The sample size is how many earlier readings it is ranked against (for example 1,260 ICE trading days or 260 weeks, about five years); a percentile from a small sample moves more from one reading to the next.</p>
+</section>
+<section class="key-table">
+<h2>US weekly stocks on 6 Mar 2026, thousand barrels</h2>
+<div class="wrap"><table>
+<tr><th>Series</th><th>Level</th><th>Difference from the 5-year same-week average</th><th>Its rolling percentile (earlier weeks)</th><th>1-week change</th><th>Its rolling percentile (earlier weeks)</th></tr>
+<tr><td>Commercial crude oil, excluding SPR</td><td>not available</td><td>-1,500</td><td>0.50 (260)</td><td>not available</td><td>not available</td></tr>
+<tr><td>Crude oil in the SPR</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+<tr><td>Crude oil at Cushing, OK</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+<tr><td>Total motor gasoline</td><td>not available</td><td>-1,500</td><td>0.99 (260)</td><td>not available</td><td>not available</td></tr>
+<tr><td>Distillate fuel oil</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+<tr><td>Kerosene-type jet fuel</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+<tr><td>Residual fuel oil</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+<tr><td>Propane and propylene</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+<tr><td>Other oils</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+<tr><td>Total petroleum products</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td><td>not available</td></tr>
+</table></div>
+<p class="muted">Read from inventory_extremity.csv: the level, the difference from the average of the same week in the previous 5 years (seasonal_dev) and the 1-week change (change_1), each with its rolling percentile against the previous 260 weeks; the number of earlier weeks is in brackets.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCESTUS1 level on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCESTUS1 change_1 on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCESTUS1 change_1 percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCESTUS1 change_1 n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCSSTUS1 level on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCSSTUS1 seasonal_dev on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCSSTUS1 seasonal_dev percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCSSTUS1 seasonal_dev n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCSSTUS1 change_1 on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCSSTUS1 change_1 percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WCSSTUS1 change_1 n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPC0_SAX_YCUOK_MBBL level on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPC0_SAX_YCUOK_MBBL seasonal_dev on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPC0_SAX_YCUOK_MBBL seasonal_dev percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPC0_SAX_YCUOK_MBBL seasonal_dev n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPC0_SAX_YCUOK_MBBL change_1 on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPC0_SAX_YCUOK_MBBL change_1 percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPC0_SAX_YCUOK_MBBL change_1 n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WGTSTUS1 level on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WGTSTUS1 change_1 on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WGTSTUS1 change_1 percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WGTSTUS1 change_1 n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WDISTUS1 level on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WDISTUS1 seasonal_dev on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WDISTUS1 seasonal_dev percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WDISTUS1 seasonal_dev n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WDISTUS1 change_1 on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WDISTUS1 change_1 percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WDISTUS1 change_1 n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WKJSTUS1 level on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WKJSTUS1 seasonal_dev on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WKJSTUS1 seasonal_dev percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WKJSTUS1 seasonal_dev n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WKJSTUS1 change_1 on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WKJSTUS1 change_1 percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WKJSTUS1 change_1 n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WRESTUS1 level on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WRESTUS1 seasonal_dev on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WRESTUS1 seasonal_dev percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WRESTUS1 seasonal_dev n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WRESTUS1 change_1 on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WRESTUS1 change_1 percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WRESTUS1 change_1 n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WPRSTUS1 level on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WPRSTUS1 seasonal_dev on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WPRSTUS1 seasonal_dev percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WPRSTUS1 seasonal_dev n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WPRSTUS1 change_1 on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WPRSTUS1 change_1 percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for WPRSTUS1 change_1 n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPPO6_SAE_NUS_MBBL level on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPPO6_SAE_NUS_MBBL seasonal_dev on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPPO6_SAE_NUS_MBBL seasonal_dev percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPPO6_SAE_NUS_MBBL seasonal_dev n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPPO6_SAE_NUS_MBBL change_1 on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPPO6_SAE_NUS_MBBL change_1 percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for W_EPPO6_SAE_NUS_MBBL change_1 n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for DERIVED_TOTAL_PRODUCTS level on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for DERIVED_TOTAL_PRODUCTS seasonal_dev on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for DERIVED_TOTAL_PRODUCTS seasonal_dev percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for DERIVED_TOTAL_PRODUCTS seasonal_dev n_prior on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for DERIVED_TOTAL_PRODUCTS change_1 on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for DERIVED_TOTAL_PRODUCTS change_1 percentile on 2026-03-06.</p>
+<p class="problem">Not available: inventory_extremity.csv has no row for DERIVED_TOTAL_PRODUCTS change_1 n_prior on 2026-03-06.</p>
+</section>
+<section class="tenth">
+<h2>In the top or bottom tenth of their last five years</h2>
+<p>1 of the 2 rolling percentiles for 6 Mar 2026 are at or below 0.10 or at or above 0.90.</p>
+<details class="tenth-line">
+<summary>US gasoline: 1 of 1 (1 in the top tenth, 0 in the bottom tenth)</summary>
+<div class="wrap"><table>
+<tr><th>Measure</th><th>Horizon</th><th>Value</th><th>Earlier readings</th><th>Rolling percentile</th></tr>
+<tr><td>WGTSTUS1</td><td>difference from 5-year average</td><td>-1,500</td><td>260</td><td>0.99</td></tr>
+</table></div>
+</details>
+<p class="muted">Readings built from the same prices or the same positions overlap, so this count overstates how many separate things are happening (A103).</p>
+<p class="muted">Only the 28 US weekly series are counted here; the monthly JODI regions have other dates and are in their own section below.</p>
+</section>
+<section class="chart">
+<h2>History: rolling percentile of the difference from the 5-year same-week average</h2>
+<p class="problem">Not available: the chart needs at least 130 points from inventory_extremity.csv (series_id WCESTUS1, measure seasonal_dev, window rolling); it has 2.</p>
+</section>
+<details class="section">
+<summary>The dashboard card, in full</summary>
+<section class="card" id="card-inventory">
+<h3>Inventory: US commercial crude oil stocks (EIA weekly, excluding SPR)</h3>
+<p class="muted">Data date: 6 Mar 2026. Usable from: 11 Mar 2026.</p>
+<p>Status: <span class="label label-current">current</span> (File status: <span class="label label-ok">ok</span>)</p>
+<p class="headline">Difference from the average of the same week in the previous 5 years: <span class="headline-value">-1,500 thousand barrels</span></p>
+<p>Flag: <span class="label label-none">none</span> (rolling, last 260 weeks, about 5 years, rolling percentile 0.50)</p>
+<p>Sample: 260 earlier weeks (rolling); 2,000 (expanding, percentile 0.40); average of 5 years</p>
+<p>Change: +250 thousand barrels, change in the level over 1 week (the weekly build or draw)</p>
+<p>Scope: US only</p>
+<p>Evidence: not tested for prediction</p>
+<p>US commercial crude stocks are 1,500 thousand barrels below the average of the same week in the previous 5 years, within the usual range of the last 260 weeks (rolling percentile 0.50); they changed +250 thousand barrels on the week.</p>
+<p class="muted">Files: inventory_headline.csv</p>
+</section>
+</details>
+<details class="section">
+<summary>Headline file, as written (25 fields)</summary>
+<p class="muted">File: <a href="../inventory_headline.csv">inventory_headline.csv</a>. Modified: 2026-03-12 07:00.</p>
+<div class="wrap"><table>
+<tr><th>name</th><th>value</th></tr>
+<tr><td>name</td><td>inventory.us_crude_seasonal_dev</td></tr>
+<tr><td>value</td><td>-1500.4</td></tr>
+<tr><td>percentile</td><td>0.5</td></tr>
+<tr><td>change_since_last_period</td><td>250.0</td></tr>
+<tr><td>flag</td><td></td></tr>
+<tr><td>source</td><td>SYNTHETIC WPSR</td></tr>
+<tr><td>as_of_date</td><td>2026-03-06</td></tr>
+<tr><td>available_from</td><td>2026-03-11</td></tr>
+<tr><td>frequency</td><td>weekly</td></tr>
+<tr><td>status</td><td>ok</td></tr>
+<tr><td>percentile_window</td><td>rolling</td></tr>
+<tr><td>percentile_expanding</td><td>0.4</td></tr>
+<tr><td>percentile_rolling</td><td>0.5</td></tr>
+<tr><td>n_prior_expanding</td><td>2000</td></tr>
+<tr><td>n_prior_rolling</td><td>260</td></tr>
+<tr><td>flag_window</td><td>rolling</td></tr>
+<tr><td>flag_expanding</td><td></td></tr>
+<tr><td>flag_rolling</td><td></td></tr>
+<tr><td>baseline_years</td><td>5</td></tr>
+<tr><td>level</td><td>400000.0</td></tr>
+<tr><td>known_issue</td><td></td></tr>
+<tr><td>scope</td><td>US only</td></tr>
+<tr><td>evidence_status</td><td>not tested for prediction</td></tr>
+<tr><td>value_unit</td><td>thousand barrels</td></tr>
+<tr><td>change_unit</td><td>thousand barrels, change in the level over 1 week (the weekly build or draw)</td></tr>
+</table></div>
+</details>
+<details class="section">
+<summary>Series list: every series with its region, source, stock type, definition and dates (not available)</summary>
+<p class="muted">File: inventory_series.csv.</p>
+<p class="problem">Not available: inventory_series.csv not found.</p>
+</details>
+<details class="section">
+<summary>US weekly series on the as-of date: level, difference from the 5-year average and 1-week changes, ranked in both windows (4 rows)</summary>
+<p class="muted">File: <a href="../inventory_extremity.csv">inventory_extremity.csv</a>. Modified: 2026-03-12 07:00. Rows for: 2026-03-06.</p>
+<div class="wrap"><table>
+<tr><th>series_id</th><th>data_date</th><th>measure</th><th>window</th><th>value</th><th>percentile</th><th>zscore</th><th>n_prior</th><th>seasonal_baseline</th><th>baseline_years</th><th>baseline_dates</th><th>known_issue</th></tr>
+<tr><td>WCESTUS1</td><td>2026-03-06</td><td>seasonal_dev</td><td>expanding</td><td>-1500.4</td><td>0.99</td><td>0.1</td><td>260</td><td>401500.4</td><td>5</td><td></td><td></td></tr>
+<tr><td>WCESTUS1</td><td>2026-03-06</td><td>seasonal_dev</td><td>rolling</td><td>-1500.4</td><td>0.5</td><td>0.1</td><td>260</td><td>401500.4</td><td>5</td><td></td><td></td></tr>
+<tr><td>WGTSTUS1</td><td>2026-03-06</td><td>seasonal_dev</td><td>expanding</td><td>-1500.4</td><td>0.99</td><td>0.1</td><td>260</td><td>401500.4</td><td>5</td><td></td><td></td></tr>
+<tr><td>WGTSTUS1</td><td>2026-03-06</td><td>seasonal_dev</td><td>rolling</td><td>-1500.4</td><td>0.99</td><td>0.1</td><td>260</td><td>401500.4</td><td>5</td><td></td><td></td></tr>
+</table></div>
+</details>
+<details class="section">
+<summary>OECD Europe and OECD Asia Oceania (JODI, monthly): the latest month with a figure for each series (not available)</summary>
+<p class="muted">File: <a href="../inventory_extremity.csv">inventory_extremity.csv</a>. Modified: 2026-03-12 07:00.</p>
+<p>JODI figures include government stocks, are JODI&#x27;s conversions from metric tons, and are computed on the latest revised values as of the download date, not point-in-time; OECD Asia Oceania excludes Israel, which is not in JODI.</p>
+<p class="problem">Not available: inventory_levels.csv could not be read for the usable-from dates.</p>
+</details>
+<details class="section">
+<summary>Levels file: every level with its data date and usable-from date (not available)</summary>
+<p class="muted">File: inventory_levels.csv.</p>
+<p class="problem">Not available: inventory_levels.csv not found.</p>
+</details>
+<details class="section">
+<summary>Trajectory: changes over 1 to 52 weeks (I3) (not built)</summary>
+<p>Not built yet: this section is filled when step I3 is built.</p>
+</details>
+<details class="section">
+<summary>Divergence between regions (I4) (not built)</summary>
+<p>Not built yet: this section is filled when step I4 is built. China: implied, not observed (not built).</p>
+</details>
+<details class="section">
+<summary>Historical context (I5) (not built)</summary>
+<p>Not built yet: this section is filled when step I5 is built.</p>
+</details>
+<footer id="footer">
+<p>No signal on this page has been shown to predict price: the futures signals were not supported in a pre-registered backtest, and positioning and inventory have not been tested for prediction.</p>
+<p>Percentiles compare each reading with that indicator&#x27;s own history only, not with other indicators.</p>
+<p>A flag (high or low) means the reading is in the top or bottom tenth of its last five years. These readings trend, so flags appear often: read them as labels, not alerts.</p>
+</footer>
+</main>
+</body>
+</html>

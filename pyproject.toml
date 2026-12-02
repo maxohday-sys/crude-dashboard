@@ -1,0 +1,10 @@
+[project]
+name = "crude_dashboard"
+version = "0.1.0"
+description = "Modular oil-market indicators"
+requires-python = ">=3.11"  # tomllib
+dependencies = ["openpyxl>=3.0.10", "pandas>=2.1", "xlrd>=2.0.1"]  # xlrd: EIA .xls price file; openpyxl: Bloomberg .xlsx
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

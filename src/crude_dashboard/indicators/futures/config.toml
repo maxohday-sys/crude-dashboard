@@ -1,0 +1,364 @@
+# Brent futures (Bloomberg). Decisions: docs/brent_futures_spec.md, docs/assumptions.md.
+
+source_dir = "bloomberg"               # data/raw/bloomberg/: the current pull only
+archive_dir = "bloomberg_archive"      # identical dated copy required; never read for data
+file_glob = "bloomberg_futures_asof_*.xlsx"
+ticker_list_file = "contract_tickers.csv"
+na_token = "#N/A N/A"                  # Bloomberg's blank; any other text stops the build
+frequency = "daily"
+
+first_ticker = "COF12"
+last_ticker = "COZ28"
+history_months = 16                    # each block: expiry minus 16 months to expiry
+first_date_tolerance_days = 5          # calendar days between window start and first row
+old_rule_last_delivery = "2016-02"     # old 15-day rule up to Feb16 delivery, new rule after
+full_curve_start = 2011-11-16          # day after Dec11 expired (15 Nov 2011, BDP-confirmed)
+full_curve_months = 12
+coverage_warning_days = 90             # warn when the table's full M1-M12 ends this soon
+# full_curve_start and full_curve_months also set the P2.1 rank series (A69): ranks
+# M1 to M12 on every ICE trading day from full_curve_start to the pull end.
+# P2.2 constant maturity (A68, decided by Max 17 Nov 2026): tenors in calendar days to
+# the Bloomberg last trading day; none above 300. cm_identity_tolerance is the
+# floating-point tolerance of the exact no-jump identity (A68), not a tuned threshold.
+cm_tenors = [35, 61, 91, 182, 273, 300]
+cm_identity_tolerance = 1e-9
+
+# P2.3 trade returns (A67, A71, decided by Max 17 Nov 2026): rolled positions, all ranks
+# rolling at the close of the N-th ICE trading day before the rank-M1 contract's last
+# trading day; log returns in percent. Sensitivity N values are reported only, never
+# used to choose N. Spread pairs (near, far), near minus far in $/bbl: the spec's Phase 3
+# curve-shape group (decided by Max 17 Nov 2026, A74). Fixed-contract horizons: spec Phase 4.
+[returns]
+roll_days_before_expiry = 5
+sensitivity_roll_days = [2, 10]
+spread_pairs = [[1, 2], [1, 3], [1, 6], [1, 12], [3, 6], [6, 12]]
+fixed_horizons = [1, 5, 10, 20, 40, 60]
+
+# Phase 3 signals (A75-A81, decided by Max 17 Nov 2026). Curve shape (P3.1, A76):
+# rank-based spreads near minus far in $/bbl and as % of M1; the A74 pairs.
+[signals]
+shape_pairs = [[1, 2], [1, 3], [1, 6], [1, 12], [3, 6], [6, 12]]
+# Extremity (P3.2, A76): shared percentile conventions for daily data (docs/architecture.md,
+# A25, A39), as spot price uses: expanding minimum about 3 years, rolling exactly 5 years.
+min_prior = 756
+rolling_window = 1260
+tie_decimals = 10
+# Spread momentum (P3.3, A79, A84): rolled spreads at the main roll rule only
+# ([returns] roll_days_before_expiry); horizons in ICE trading days (spec Phase 3).
+momentum_horizons = [5, 20, 60]
+# Curvature (P3.4, A77, A88, decided by Max): butterflies of adjacent ranks; percentiles
+# on % of M1; a flag per window, "unusual" when that percentile is at or below
+# unusual_low or at or above unusual_high (inclusive); the dashboard flag is the rolling
+# window's (A88, 17 Nov 2026).
+butterflies = [[1, 2, 3], [5, 6, 7], [10, 11, 12]]
+unusual_low = 0.10
+unusual_high = 0.90
+dashboard_flag_window = "rolling"
+# Price momentum (P3.5, A79, decided by Max): rolled log returns for these ranks and front
+# vs back = near minus far rank return. Main roll rule only, and percentiles and z-scores
+# on the returns (decided by Max, A88). Horizons as above.
+price_momentum_ranks = [1, 3, 6, 12]
+front_back = [1, 12]
+# Relative value (P3.7, A78 accepted by Max, A91): y on x as [y_near, y_far, x_near,
+# x_far] ranks; flag when |z| > rv_flag_z (strict). rv_butterflies maps each pair to the
+# butterfly its z is compared with in the report only: the front mapping is Max's (A91),
+# the middle and back ones are Claude's, accepted as built by Max (A94).
+rv_pairs = [[1, 2, 2, 3], [3, 6, 6, 9], [6, 9, 9, 12]]
+rv_flag_z = 2.0
+rv_butterflies = {"M1-M2 on M2-M3" = "M1-2M2+M3", "M3-M6 on M6-M9" = "M5-2M6+M7", "M6-M9 on M9-M12" = "M10-2M11+M12"}
+# Pairs kept in the output as diagnostics only, never setting a dashboard flag (decided by
+# Max 17 Nov 2026, A93: the front pair is mostly a roll-cycle effect and 0.90 correlated
+# with the front butterfly).
+rv_dashboard_exclude = ["M1-M2 on M2-M3"]
+
+# Headline IndicatorOutput (P3.6, A80, A88, decided by Max 17 Nov 2026): the rank-based
+# spread of this pair in $/bbl, its change over change_days ICE trading days on the
+# rolled pair (A88). Rolling percentile and its high/low flag decided by Max (A91).
+[headline]
+enabled = true                         # false only in synthetic tests; then no headline file is kept
+pair = [1, 6]
+change_days = 5
+percentile_window = "rolling"
+flag_low = 0.10                        # flag "low" at or below (inclusive)
+flag_high = 0.90                       # flag "high" at or above (inclusive)
+
+[assessments]
+# Phase 5 (decided by Max 18 Nov 2026, E1-E7, A103). Not part of the Phase 4 pre-registration.
+# Curve state (E1, E2): the 20-day rolled M1-M6 change (% of M1, A84) against its rolling
+# percentile; tightening at curve_high or above, loosening at curve_low or below (inclusive).
+# E2: these are the package's existing flag levels, equal to [headline] flag_low / flag_high
+# (a test checks it), so no new threshold is introduced.
+curve_pair = [1, 6]
+curve_horizon = 20
+curve_window = "rolling"
+curve_low = 0.10
+curve_high = 0.90
+# Relative-value dislocations (E3, E4, E5): every leg of a flagged pair or butterfly needs at
+# least min_leg_volume lots of volume on the day (PX_VOLUME, a proxy below ICE's total) and
+# min_leg_oi lots of open interest as public at the time (the previous ICE trading day's, A57).
+# NOT SOURCED: Claude's proposals (18 Nov 2026) from the 28 Oct pull and the contract size
+# (1,000 lots = 1 million bbl), accepted by Max (A103); not from ICE, a broker or the literature.
+# liquidity_sensitivity scales both minimums for the report only, never to choose (E3 amended).
+min_leg_volume = 1000
+min_leg_oi = 10000
+liquidity_sensitivity = [0.5, 2.0]
+
+# Phase 4 backtest PRE-REGISTRATION (P4.0; decided by Max 18 Nov 2026, D1-D14, A95; written
+# before any forward return was computed, A96). Its SHA-256 (canonical JSON of the parsed
+# [backtest] table plus the [signals] and [returns] values the results depend on: N, the
+# percentile conventions, rv_flag_z, unusual_low/high; backtest.prereg_payload) is pinned in tests/indicators/futures/test_backtest_prereg.py, so any
+# change to it shows. Nothing here is tuned after a result is seen (Max, A95).
+# Definitions (Claude's, implementing Max's decisions; A96):
+# - signal day t; entry at the settlement of t+1 (D11); exit h ICE trading days after
+#   entry; forward value = chained rolled value at exit minus at entry (N = 5, A67).
+# - spreads, butterflies and the residual: change in $/bbl and scaled by the rank-based
+#   M1 settlement on the entry day, in percent (D4); the evidence rule uses the scaled one.
+# - a hypothesis's sample: days with a defined signal (continuous: a value; events: a
+#   percentile, z or both returns, so side +1, -1 or 0) and a forward value at the horizon;
+#   each horizon has its own sample. Halves: split at the sample's own middle day, index
+#   n // 2 starts the second half (D5).
+# - excluded window: signal days t <= exclude_end whose exit is on or after exclude_start.
+# - non-overlapping n: greedy count of observations at least h ICE trading days apart.
+# - continuous statistic: predicted_sign x Spearman (average ranks); event statistic: the
+#   mean of forward value x predicted sign x side over event days (side != 0), both sides
+#   pooled; the mean by side is reported too. Direction holds when the statistic is > 0.
+#   Hit rate: share of positions whose forward value has the position's sign (a zero
+#   forward value is a miss); continuous positions follow the D13 rule.
+# - D13 one-lot rule: +1 (predicted direction) while the signal's expanding percentile
+#   (shared conventions, A76) is above median_split, -1 while below, none at it or blank.
+# - shuffle (D6): blocks of h consecutive sample observations (the last, shorter block is a
+#   block too; event samples include side-0 days, so a block is h ICE trading days) are
+#   permuted; forward values stay in place; numpy default_rng([seed, k]) with k = 1..7
+#   from the id; primary horizon only (no shuffle for secondary or context rows); threshold numpy.quantile(|shuffled|, 1 - family_alpha / family_size)
+#   (linear); supported needs |statistic| strictly above it.
+# - Newey-West (D9): statsmodels OLS of the position-signed forward values on a constant,
+#   HAC with maxlags h - 1, in date order; reported only.
+# - costs (D7): sides = 2 (entry, exit) + 2 per roll day strictly inside (entry, exit);
+#   cost $/bbl = sides x sum of |leg weights| x ticks x tick; outright cost in log % =
+#   100 x cost / the entry-day price of the rolled M1 contract held after the entry close;
+#   scaled series: 100 x cost / the rank-based M1 entry price (D4).
+# - unchanged sensitivity (D12): drop windows where a price used by any leg on a day in
+#   (entry, exit] (that day's or the previous day's settlement) is flagged unchanged (A56).
+[backtest]
+primary_horizon = 20                   # ICE trading days (A91)
+context_horizons = [1, 5, 10, 40, 60]  # reported only, never used to choose (A91, spec)
+extra_spread_pairs = [[2, 3], [6, 9], [9, 12]]  # P4.1 rolled spreads (A88 item 6)
+family_size = 7
+family_alpha = 0.05                    # threshold 1 - 0.05/7 on the shuffle (D6)
+shuffle_draws = 10000                  # D6
+shuffle_seed = 20261118
+min_nonoverlap = 8                     # spec: fewer is "insufficient evidence"
+exclude_start = 2020-03-01             # the sample without March to June 2020
+exclude_end = 2020-06-30
+median_split = 0.5                     # D13 rule on the expanding percentile
+# Cost sources (P4.5, D7): tick from the ICE Brent Crude Futures contract spec, product 219
+# (https://www.ice.com/products/219/specs) and ICE Futures Europe Rulebook Section L
+# (https://www.ice.com/publicdocs/contractregs/18_SECTION_L.pdf), both
+# summarised by a web search on 17 Nov 2026, not read in full; every settlement in the seven
+# ICE daily reports in data/raw/ice/ has two decimals. The per-side multiples are Claude's
+# proposal, decided by Max (D7), not sourced. Exchange and clearing fee: ICE Futures Europe
+# "Exchange & Clearing Fees" schedule (https://www.ice.com/publicdocs/futures/IFEU_Exchange_Clearing_Fees.pdf,
+# read 17 Nov 2026); the Brent (B) row was not read reliably, so it is left empty and the
+# report says "exchange fee not included, unconfirmed" (D7).
+tick_usd_bbl = 0.01                    # ICE Brent minimum fluctuation (product 219 spec)
+cost_ticks_per_side = 1.0              # D7 primary, per side per leg
+cost_ticks_sensitivity = [0.5, 2.0]    # D7, reported only
+exchange_fee_usd_bbl_per_side = ""     # D7: empty = not included, unconfirmed
+a62_rule_change = [2016-01-14, 2016-01-29]  # A62, report only: t < first / t > second (days between in neither)
+a62_year = 2020                        # A62: report-only split, in / outside 2020
+
+# kind "continuous": signal value; "event": side +1 / -1 from the signal, the predicted
+# forward sign is predicted_sign x side ("revert" events: high side predicts negative).
+[[backtest.hypotheses]]
+id = "H1"
+kind = "continuous"
+signal = "curve_shape"                 # rank M1-M6 as % of M1 (A76)
+series = "M1-M6"
+target = "M1"                          # forward rolled M1 log return, %
+predicted_sign = 1
+
+[[backtest.hypotheses]]
+id = "H2"
+kind = "event"
+signal = "extremity"                   # percentile >= high: side +1; <= low: side -1
+series = "M1-M6"
+window = "rolling"                     # A91 primary; expanding is a robustness check
+low = 0.10
+high = 0.90
+target = "M1-M6"
+predicted_sign = -1                    # mean reversion
+
+[[backtest.hypotheses]]
+id = "H3"
+kind = "continuous"
+signal = "spread_momentum"             # 20-day rolled change, % of M1 (A84)
+series = "M1-M6"
+signal_horizon = 20
+target = "M1-M6"
+predicted_sign = 1
+
+[[backtest.hypotheses]]
+id = "H4"
+kind = "event"
+signal = "curvature"
+series = "M5-2M6+M7"                   # D2: the front butterfly is mostly roll cycle (A93)
+window = "rolling"
+low = 0.10
+high = 0.90
+target = "M5-2M6+M7"
+predicted_sign = -1                    # towards the median
+
+[[backtest.hypotheses]]
+id = "H5"
+kind = "event"
+signal = "relative_value"              # z > 2: side +1; z < -2: side -1 (A92 flag)
+series = "M3-M6 on M6-M9"              # D2: the middle pair (front pair diagnostic, A93)
+target = "residual"                    # y - b x, b fixed on the signal day
+predicted_sign = -1
+
+[[backtest.hypotheses]]
+id = "H6"
+kind = "event"
+signal = "price_momentum"              # both returns > 0: side +1; both < 0: side -1
+series = "M1"
+signal_horizons = [20, 60]
+target = "M1"
+predicted_sign = 1
+
+[[backtest.hypotheses]]
+id = "H7"
+kind = "continuous"
+signal = "price_momentum"              # rolled M1 minus M12 log return over 20 days (A79)
+series = "M1-M12"
+signal_horizon = 20
+target = "M1-M12"
+predicted_sign = 1
+
+# Secondary series (D2): reported outside the family, no verdict. The lists are Claude's
+# selection (the other A74 pairs, butterflies and relative-value pairs); H6 and H7 have none. "robustness" is A91's
+# expanding-percentile check for H2 and H4.
+[[backtest.secondary]]
+of = "H1"
+series = ["M1-M2", "M1-M3", "M1-M12", "M3-M6", "M6-M12"]
+[[backtest.secondary]]
+of = "H2"
+series = ["M1-M2", "M1-M3", "M1-M12", "M3-M6", "M6-M12"]
+robustness_window = "expanding"
+[[backtest.secondary]]
+of = "H3"
+series = ["M1-M2", "M1-M3", "M1-M12", "M3-M6", "M6-M12"]
+[[backtest.secondary]]
+of = "H4"
+series = ["M1-2M2+M3", "M10-2M11+M12"]
+robustness_window = "expanding"
+[[backtest.secondary]]
+of = "H5"
+series = ["M1-M2 on M2-M3", "M6-M9 on M9-M12"]
+
+# The pre-registered Phase 4 run (A100, A101; decided by Max 21 Nov 2026, A138): the pull it ran
+# on and its seven primary verdicts as recorded in A100 (read 21 Nov 2026 from docs/assumptions.md
+# A100 and pinned by tests/indicators/futures/test_real_a100.py). Used only to say in each report
+# which run a verdict comes from (runs.py): a build on this pull (same SHA-256) is the
+# pre-registered run, any other is an extended-sample check, and a build whose
+# pre-registration SHA-256 (backtest.prereg_sha256) differs from prereg_sha256 is an exploratory
+# run. Outside [backtest], so the
+# pre-registration SHA-256 is unchanged. Whether block (g) reuses it is decided in (g).
+[prereg_run]
+pull = "bloomberg_futures_asof_2026-10-28.xlsx"
+sha256 = "4b4b0ce107dac1d08c70be558d303b1df99b99a176f4ee64fb7fc35cb3abd8dd"
+pull_end = 2026-10-28
+prereg_sha256 = "255c7d9f433c4b6a8be70a174a376ce77fb8ffebc8100fbf8fb2947872dd3e40"  # A100's (test_backtest_prereg.py)
+verdicts = { H1 = "not supported", H2 = "not supported", H3 = "not supported", H4 = "not supported", H5 = "not supported", H6 = "not supported", H7 = "not supported" }
+
+# P2.1 external check (A71): ICE "Futures Daily Market Report for ICE Brent Futures"
+# PDFs saved by Max (12-20 Oct 2026; ICE keeps only the last 7 days). Read-only.
+[ice_pdf]
+dir = "ice"                            # data/raw/ice/
+file_glob = "B_*.pdf"
+min_dates = 3                          # M1 and M2 must match on at least this many dates
+
+# ICE Brent trading days = weekdays minus these closures. Used for availability dates
+# (price from the next trading day, open interest one trading day later).
+# Past closures to 2025 are INFERRED FROM DATA (the 28 Oct 2026 pull), not confirmed by
+# ICE (42 dates):
+#   closed_no_rows   weekdays with no row in any block (39)
+#   closed_no_price  rows present, PX_LAST "#N/A N/A" on every contract (1)
+#   closed_carried   every row repeats the previous price with a blank volume (2)
+# confirmed_ice: closures listed as "Closed" in ICE's "IFEU Trading Schedule: Oil,
+# Utilities and Agricultural", July 2026 (covers 2026 and 2027; read 2026-10-30). That
+# schedule lists Brent as open on the UK holidays 28 Dec 2026, 27 and 28 Dec 2027, so
+# they are not closures. provisional: dates assumed closed until ICE publishes; none.
+# Observation, not a rule: in the data and in that schedule, a Christmas or New Year's
+# Day falling on a Sunday closed the following Monday (2 Jan 2012, 26 Dec 2016, 2 Jan
+# 2017, 26 Dec 2022, 2 Jan 2023), while one falling on a Saturday did not (27 Dec 2021,
+# 3 Jan 2022 traded; 27 Dec 2027, 3 Jan 2028 open per ICE).
+# Early closes and moved settlement times are not closures and are not listed here
+# (see docs/handoff.md). A date beyond coverage_end stops the build.
+[ice_calendar]
+coverage_start = 2010-08-16
+coverage_end = 2027-12-31
+closed_no_rows = [
+    2011-04-22,
+    2012-01-02, 2012-04-06, 2012-12-25,
+    2013-01-01, 2013-03-29, 2013-12-25,
+    2014-01-01, 2014-04-18, 2014-12-25,
+    2015-01-01, 2015-04-03, 2015-12-25,
+    2016-01-01, 2016-03-25, 2016-12-26,
+    2017-04-14, 2017-12-25,
+    2018-01-01, 2018-03-30, 2018-12-25,
+    2019-01-01, 2019-04-19, 2019-12-25,
+    2020-01-01, 2020-04-10, 2020-12-25,
+    2021-01-01, 2021-04-02,
+    2022-04-15, 2022-12-26,
+    2023-04-07, 2023-12-25,
+    2024-01-01, 2024-03-29, 2024-12-25,
+    2025-01-01, 2025-04-18, 2025-12-25,
+]
+closed_no_price = [2011-12-26]
+closed_carried = [2017-01-02, 2023-01-02]
+confirmed_ice = [2026-01-01, 2026-04-03, 2026-12-25, 2027-01-01, 2027-03-26]
+provisional = []
+
+# England and Wales bank holidays: London banking days for the expiry cross-check only.
+# Sources: 2011 Directgov "Bank holidays and British Summer Time" (web.archive.org
+# snapshot 2012-01-11); 2012-2015 gov.uk/bank-holidays.json (snapshot 2013-12-19);
+# 2016-2018 gov.uk/bank-holidays.json (snapshot 2019-01-05); 2019-2028
+# gov.uk/bank-holidays.json (read 2026-10-29). 2010 not included: the cross-check
+# never needs a date before December 2011.
+[london_holidays]
+coverage_start = 2011-01-01
+coverage_end = 2028-12-31
+dates = [
+    2011-01-03, 2011-04-22, 2011-04-25, 2011-04-29, 2011-05-02, 2011-05-30, 2011-08-29, 2011-12-26, 2011-12-27,
+    2012-01-02, 2012-04-06, 2012-04-09, 2012-05-07, 2012-06-04, 2012-06-05, 2012-08-27, 2012-12-25, 2012-12-26,
+    2013-01-01, 2013-03-29, 2013-04-01, 2013-05-06, 2013-05-27, 2013-08-26, 2013-12-25, 2013-12-26,
+    2014-01-01, 2014-04-18, 2014-04-21, 2014-05-05, 2014-05-26, 2014-08-25, 2014-12-25, 2014-12-26,
+    2015-01-01, 2015-04-03, 2015-04-06, 2015-05-04, 2015-05-25, 2015-08-31, 2015-12-25, 2015-12-28,
+    2016-01-01, 2016-03-25, 2016-03-28, 2016-05-02, 2016-05-30, 2016-08-29, 2016-12-26, 2016-12-27,
+    2017-01-02, 2017-04-14, 2017-04-17, 2017-05-01, 2017-05-29, 2017-08-28, 2017-12-25, 2017-12-26,
+    2018-01-01, 2018-03-30, 2018-04-02, 2018-05-07, 2018-05-28, 2018-08-27, 2018-12-25, 2018-12-26,
+    2019-01-01, 2019-04-19, 2019-04-22, 2019-05-06, 2019-05-27, 2019-08-26, 2019-12-25, 2019-12-26,
+    2020-01-01, 2020-04-10, 2020-04-13, 2020-05-08, 2020-05-25, 2020-08-31, 2020-12-25, 2020-12-28,
+    2021-01-01, 2021-04-02, 2021-04-05, 2021-05-03, 2021-05-31, 2021-08-30, 2021-12-27, 2021-12-28,
+    2022-01-03, 2022-04-15, 2022-04-18, 2022-05-02, 2022-06-02, 2022-06-03, 2022-08-29, 2022-09-19, 2022-12-26, 2022-12-27,
+    2023-01-02, 2023-04-07, 2023-04-10, 2023-05-01, 2023-05-08, 2023-05-29, 2023-08-28, 2023-12-25, 2023-12-26,
+    2024-01-01, 2024-03-29, 2024-04-01, 2024-05-06, 2024-05-27, 2024-08-26, 2024-12-25, 2024-12-26,
+    2025-01-01, 2025-04-18, 2025-04-21, 2025-05-05, 2025-05-26, 2025-08-25, 2025-12-25, 2025-12-26,
+    2026-01-01, 2026-04-03, 2026-04-06, 2026-05-04, 2026-05-25, 2026-08-31, 2026-12-25, 2026-12-28,
+    2027-01-01, 2027-03-26, 2027-03-29, 2027-05-03, 2027-05-31, 2027-08-30, 2027-12-27, 2027-12-28,
+    2028-01-03, 2028-04-14, 2028-04-17, 2028-05-01, 2028-05-29, 2028-08-28, 2028-12-25, 2028-12-26,
+]
+
+# Known issues: kept in the data and labelled, never removed. A known issue whose
+# last_data_date no longer matches the data stops the build, so it cannot hide another
+# problem. last_usable_date must be the last data date or the Bloomberg expiry.
+# COF26: A59 as amended by A70 (decided by Max, 17 Nov 2026): the last usable day is
+# Bloomberg's expiry; the missing final settlement stays missing, no row is created.
+[[known_issues]]
+id = "COF26_final_settlement"
+ticker = "COF26"
+date = 2025-11-28
+last_data_date = 2025-11-27
+last_usable_date = 2025-11-28
+note = "Bloomberg expiry 28 Nov 2025 but no row for that day (BDH 26 Nov-1 Dec 2025 returned 26 and 27 Nov only); final settlement missing, left blank, never filled; last usable day 28 Nov 2025 (Bloomberg expiry, A70); unresolved, ICE expiry page lists Dec26 onward only"
+affects = "final settlement price (28 Nov 2025)"
