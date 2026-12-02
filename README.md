@@ -83,7 +83,7 @@ test statistics, counts and contract dates derived from them.
 
 ## Built with Claude Code
 
-Max Day decided every design choice and assumption; each is recorded with its evidence in
+I decided every design choice and assumption; each is recorded with its evidence in
 docs/assumptions.md. Claude Code wrote the code and the tests and ran the reviews, under the rules
 in CLAUDE.md: tests first, one reviewed step at a time, no data invented.
 
